@@ -35,45 +35,42 @@ const Activate = () => {
   const showSpinner = loading || (!attempted && Boolean(uid && token));
 
   return (
-    <div className="container mt-5 mb-5">
-      <div className="row justify-content-center">
-        <div className="col-md-6">
-          <div className="card shadow-sm border-top border-success border-2">
-            <div className="card-body text-center p-4">
-              <h2 className="card-title mb-4">Account Activation</h2>
+    <section className="od-auth-bg d-flex align-items-center py-5">
+      <div className="container">
+        <div className="mx-auto" style={{ maxWidth: "480px" }}>
+          <div className="od-card p-4 p-md-5 text-center">
+            <h1 className="h3 fw-bold mb-4">Account Activation</h1>
 
-              {showSpinner ? (
-                <div className="d-flex flex-column align-items-center py-3">
-                  <div className="spinner-border text-success" role="status">
-                    <span className="visually-hidden">Activating account...</span>
-                  </div>
-                  <p className="mt-3 text-muted mb-0">Activating your account...</p>
+            {showSpinner ? (
+              <div className="py-3">
+                <div className="spinner-border text-success" role="status">
+                  <span className="visually-hidden">Activating account...</span>
                 </div>
-              ) : success ? (
-                <div className="alert alert-success" role="alert">
-                  <h4 className="alert-heading">Activation Successful!</h4>
-                  <p>Your account has been successfully activated.</p>
-                  <hr />
-                  <p className="mb-0">
-                    Redirecting to login shortly. If not redirected,{" "}
-                    <Link to="/login">click here</Link>.
-                  </p>
-                </div>
-              ) : (
-                <div className="alert alert-danger" role="alert">
-                  <h4 className="alert-heading">Activation Failed</h4>
-                  <p>{formatApiError(error, "Invalid or expired activation link.")}</p>
-                  <hr />
-                  <p className="mb-0">
-                    Please try again or <Link to="/register">register again</Link>.
-                  </p>
-                </div>
-              )}
-            </div>
+                <p className="mt-3 text-muted small mb-0">Activating your account...</p>
+              </div>
+            ) : success ? (
+              <div className="alert alert-success rounded-3" role="alert">
+                <h5 className="fw-bold mb-2">Activation Successful!</h5>
+                <p className="small mb-2">Your account is now active.</p>
+                <Link to="/login" className="btn btn-success btn-sm mt-2">
+                  Sign In Now
+                </Link>
+              </div>
+            ) : (
+              <div className="alert alert-danger rounded-3" role="alert">
+                <h5 className="fw-bold mb-2">Activation Failed</h5>
+                <p className="small mb-3">
+                  {formatApiError(error, "Invalid or expired activation link.")}
+                </p>
+                <Link to="/register" className="btn btn-outline-danger btn-sm">
+                  Register Again
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 
