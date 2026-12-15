@@ -1,56 +1,53 @@
-import React, { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { activateAccount, clearAuthState } from "../store/slices/authSlice";
+import { formatApiError } from "../utils/formatError";
 
 const Activate = () => {
   const { loading, success, error } = useSelector((state) => state.auth);
   const dispatch = useDispatch();
   const { uid, token } = useParams();
   const navigate = useNavigate();
+  const [attempted, setAttempted] = useState(false);
 
   useEffect(() => {
-    // Clear any previous auth state
     dispatch(clearAuthState());
-
-    // Log params for debugging
-    console.log("Activation Parameters:", { uid, token });
-
-    // Activate account if uid and token are provided
     if (uid && token) {
-      console.log("Dispatching activation with:", { uid, token });
-      dispatch(activateAccount({ uid, token }));
+      dispatch(activateAccount({ uid, token })).finally(() => setAttempted(true));
+    } else {
+      setAttempted(true);
     }
+    return () => {
+      dispatch(clearAuthState());
+    };
   }, [uid, token, dispatch]);
 
-  // Log auth state changes
   useEffect(() => {
-    console.log("Auth state:", { loading, success, error });
-  }, [loading, success, error]);
-
-  useEffect(() => {
-    // Redirect to login page after successful activation
     if (success) {
       const timer = setTimeout(() => {
         navigate("/login");
-      }, 5000);
+      }, 4000);
       return () => clearTimeout(timer);
     }
   }, [success, navigate]);
 
+  const showSpinner = loading || (!attempted && Boolean(uid && token));
+
   return (
-    <div className="container mt-5">
+    <div className="container mt-5 mb-5">
       <div className="row justify-content-center">
         <div className="col-md-6">
-          <div className="card">
-            <div className="card-body text-center">
+          <div className="card shadow-sm border-top border-success border-2">
+            <div className="card-body text-center p-4">
               <h2 className="card-title mb-4">Account Activation</h2>
 
-              {loading ? (
-                <div className="d-flex justify-content-center">
-                  <div className="spinner-border text-primary" role="status">
-                    <span className="visually-hidden">Loading...</span>
+              {showSpinner ? (
+                <div className="d-flex flex-column align-items-center py-3">
+                  <div className="spinner-border text-success" role="status">
+                    <span className="visually-hidden">Activating account...</span>
                   </div>
+                  <p className="mt-3 text-muted mb-0">Activating your account...</p>
                 </div>
               ) : success ? (
                 <div className="alert alert-success" role="alert">
@@ -58,22 +55,17 @@ const Activate = () => {
                   <p>Your account has been successfully activated.</p>
                   <hr />
                   <p className="mb-0">
-                    You will be redirected to the login page shortly. If not
-                    redirected, <Link to="/login">click here</Link>.
+                    Redirecting to login shortly. If not redirected,{" "}
+                    <Link to="/login">click here</Link>.
                   </p>
                 </div>
               ) : (
                 <div className="alert alert-danger" role="alert">
                   <h4 className="alert-heading">Activation Failed</h4>
-                  <p>
-                    {error && typeof error === "object"
-                      ? JSON.stringify(error)
-                      : error || "Invalid activation link"}
-                  </p>
+                  <p>{formatApiError(error, "Invalid or expired activation link.")}</p>
                   <hr />
                   <p className="mb-0">
-                    Please try again or{" "}
-                    <Link to="/register">register again</Link>
+                    Please try again or <Link to="/register">register again</Link>.
                   </p>
                 </div>
               )}

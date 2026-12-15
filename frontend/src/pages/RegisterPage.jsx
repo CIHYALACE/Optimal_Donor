@@ -1,253 +1,255 @@
-import React, { useState, useEffect } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate, Link } from 'react-router-dom';
-import { registerUser, clearError } from '../store/slices/authSlice';
+import { useState, useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useNavigate, Link } from "react-router-dom";
+import { registerUser, clearError } from "../store/slices/authSlice";
+import { formatApiError } from "../utils/formatError";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-    phone_number: ''
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+    phone_number: "",
   });
   const [formErrors, setFormErrors] = useState({});
   const [registrationSuccess, setRegistrationSuccess] = useState(false);
-  
+
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { loading, error, isAuthenticated } = useSelector(state => state.auth);
+  const { loading, error, isAuthenticated } = useSelector((state) => state.auth);
 
-  // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      navigate('/');
+      navigate("/");
     }
-    
-    // Clear any previous auth errors when component mounts
     return () => {
       dispatch(clearError());
     };
   }, [isAuthenticated, navigate, dispatch]);
 
+  useEffect(() => {
+    if (!registrationSuccess) return undefined;
+    const timer = setTimeout(() => {
+      navigate("/login");
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [registrationSuccess, navigate]);
+
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData({
-      ...formData,
-      [name]: value
-    });
-    
-    // Clear field-specific error when user types
+    setFormData((prev) => ({ ...prev, [name]: value }));
+
     if (formErrors[name]) {
-      setFormErrors({
-        ...formErrors,
-        [name]: ''
-      });
+      setFormErrors((prev) => ({ ...prev, [name]: "" }));
     }
   };
 
   const validateForm = () => {
     const errors = {};
-    
-    if (!formData.name) {
-      errors.name = 'Name is required';
+
+    if (!formData.name.trim()) {
+      errors.name = "Name is required";
     }
-    
-    if (!formData.email) {
-      errors.email = 'Email is required';
+
+    if (!formData.email.trim()) {
+      errors.email = "Email is required";
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      errors.email = 'Email is invalid';
+      errors.email = "Email is invalid";
     }
-    
+
     if (!formData.password) {
-      errors.password = 'Password is required';
+      errors.password = "Password is required";
     } else if (formData.password.length < 8) {
-      errors.password = 'Password must be at least 8 characters';
+      errors.password = "Password must be at least 8 characters";
     }
-    
+
     if (!formData.confirmPassword) {
-      errors.confirmPassword = 'Please confirm your password';
+      errors.confirmPassword = "Please confirm your password";
     } else if (formData.password !== formData.confirmPassword) {
-      errors.confirmPassword = 'Passwords do not match';
+      errors.confirmPassword = "Passwords do not match";
     }
-    
+
     if (formData.phone_number && !/^01\d{9}$/.test(formData.phone_number)) {
-      errors.phone_number = 'Phone number must be 11 digits and start with 01';
+      errors.phone_number = "Phone number must be 11 digits and start with 01";
     }
-    
+
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    if (validateForm()) {
-      // Remove confirmPassword as it's not needed in the API request
-      const { confirmPassword, ...registrationData } = formData;
-      
-      const resultAction = await dispatch(registerUser(registrationData));
-      
-      if (!resultAction.error) {
-        setRegistrationSuccess(true);
-        // Reset form after successful registration
-        setFormData({
-          name: '',
-          email: '',
-          password: '',
-          confirmPassword: '',
-          phone_number: ''
-        });
-        
-        // Redirect to login page after 3 seconds
-        setTimeout(() => {
-          navigate('/login');
-        }, 3000);
-      }
+
+    if (!validateForm()) return;
+
+    const registrationData = {
+      name: formData.name.trim(),
+      email: formData.email.trim(),
+      password: formData.password,
+      phone_number: formData.phone_number.trim() || null,
+    };
+
+    const resultAction = await dispatch(registerUser(registrationData));
+
+    if (!resultAction.error) {
+      setRegistrationSuccess(true);
+      setFormData({
+        name: "",
+        email: "",
+        password: "",
+        confirmPassword: "",
+        phone_number: "",
+      });
     }
   };
 
   return (
-    <>
-      <section className="h-100 bg-light">
-        <div className="container py-5 h-100 d-flex justify-content-center align-items-center">
-          <div className="row d-flex justify-content-center align-items-center h-100" style={{minWidth:"70%"}}>
-            <div className="col">
-              <div className="card card-registration my-4 shadow-sm border-top border-success border-2">
-                <div className="row g-0">
-                  <div className="col-12">
-                    <div className="card-body p-md-5 text-black">
-                      <h3 className="mb-4 text-uppercase fw-bold text-success">
-                        Create Account
-                      </h3>
-                      
-                      {registrationSuccess && (
-                        <div className="alert alert-success" role="alert">
-                          Registration successful! Redirecting to login page...
-                        </div>
-                      )}
-                      
-                      {error && !registrationSuccess && (
-                        <div className="alert alert-danger" role="alert">
-                          {typeof error === 'object' 
-                            ? Object.values(error).flat().join(', ') 
-                            : error}
-                        </div>
-                      )}
-                      
-                      <form onSubmit={handleSubmit}>
-                        <div className="form-outline mb-4">
-                          <label className="form-label" htmlFor="name">
-                            Full Name
-                          </label>
-                          <input
-                            type="text"
-                            id="name"
-                            name="name"
-                            value={formData.name}
-                            onChange={handleChange}
-                            className={`form-control form-control-lg ${formErrors.name ? 'is-invalid' : ''}`}
-                          />
-                          {formErrors.name && (
-                            <div className="invalid-feedback">{formErrors.name}</div>
-                          )}
-                        </div>
+    <section className="h-100 bg-light">
+      <div className="container py-5 h-100 d-flex justify-content-center align-items-center">
+        <div
+          className="row d-flex justify-content-center align-items-center h-100 w-100"
+          style={{ maxWidth: "720px" }}
+        >
+          <div className="col">
+            <div className="card card-registration my-4 shadow-sm border-top border-success border-2">
+              <div className="card-body p-md-5 text-black">
+                <h3 className="mb-4 text-uppercase fw-bold text-success">
+                  Create Account
+                </h3>
 
-                        <div className="form-outline mb-4">
-                          <label className="form-label" htmlFor="email">
-                            Email
-                          </label>
-                          <input
-                            type="email"
-                            id="email"
-                            name="email"
-                            value={formData.email}
-                            onChange={handleChange}
-                            className={`form-control form-control-lg ${formErrors.email ? 'is-invalid' : ''}`}
-                          />
-                          {formErrors.email && (
-                            <div className="invalid-feedback">{formErrors.email}</div>
-                          )}
-                        </div>
-
-                        <div className="form-outline mb-4">
-                          <label className="form-label" htmlFor="password">
-                            Password
-                          </label>
-                          <input
-                            type="password"
-                            id="password"
-                            name="password"
-                            value={formData.password}
-                            onChange={handleChange}
-                            className={`form-control form-control-lg ${formErrors.password ? 'is-invalid' : ''}`}
-                          />
-                          {formErrors.password && (
-                            <div className="invalid-feedback">{formErrors.password}</div>
-                          )}
-                        </div>
-
-                        <div className="form-outline mb-4">
-                          <label className="form-label" htmlFor="confirmPassword">
-                            Confirm Password
-                          </label>
-                          <input
-                            type="password"
-                            id="confirmPassword"
-                            name="confirmPassword"
-                            value={formData.confirmPassword}
-                            onChange={handleChange}
-                            className={`form-control form-control-lg ${formErrors.confirmPassword ? 'is-invalid' : ''}`}
-                          />
-                          {formErrors.confirmPassword && (
-                            <div className="invalid-feedback">{formErrors.confirmPassword}</div>
-                          )}
-                        </div>
-
-                        <div className="form-outline mb-4">
-                          <label className="form-label" htmlFor="phone_number">
-                            Mobile Phone (Optional)
-                          </label>
-                          <input
-                            type="text"
-                            id="phone_number"
-                            name="phone_number"
-                            value={formData.phone_number}
-                            onChange={handleChange}
-                            placeholder="01xxxxxxxxx"
-                            className={`form-control form-control-lg ${formErrors.phone_number ? 'is-invalid' : ''}`}
-                          />
-                          {formErrors.phone_number && (
-                            <div className="invalid-feedback">{formErrors.phone_number}</div>
-                          )}
-                        </div>
-
-                        <div className="d-flex justify-content-between align-items-center pt-3">
-                          <button
-                            type="submit"
-                            className="btn btn-success me-3"
-                            disabled={loading || registrationSuccess}
-                          >
-                            {loading ? (
-                              <>
-                                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                                Registering...
-                              </>
-                            ) : 'Register'}
-                          </button>
-                          <p className="small fw-bold mb-0">
-                            Already have an account? <Link to="/login" className="text-success">Sign In</Link>
-                          </p>
-                        </div>
-                      </form>
-                    </div>
+                {registrationSuccess && (
+                  <div className="alert alert-success" role="alert">
+                    Registration successful! Please check your email for the activation link before
+                    signing in. Redirecting to login...
                   </div>
-                </div>
+                )}
+
+                {error && !registrationSuccess && (
+                  <div className="alert alert-danger" role="alert">
+                    {formatApiError(error, "Registration failed.")}
+                  </div>
+                )}
+
+                <form onSubmit={handleSubmit}>
+                  <div className="form-outline mb-4">
+                    <label className="form-label" htmlFor="name">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      id="name"
+                      name="name"
+                      value={formData.name}
+                      onChange={handleChange}
+                      className={`form-control form-control-lg ${formErrors.name ? "is-invalid" : ""}`}
+                    />
+                    {formErrors.name && (
+                      <div className="invalid-feedback">{formErrors.name}</div>
+                    )}
+                  </div>
+
+                  <div className="form-outline mb-4">
+                    <label className="form-label" htmlFor="email">
+                      Email
+                    </label>
+                    <input
+                      type="email"
+                      id="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      className={`form-control form-control-lg ${formErrors.email ? "is-invalid" : ""}`}
+                    />
+                    {formErrors.email && (
+                      <div className="invalid-feedback">{formErrors.email}</div>
+                    )}
+                  </div>
+
+                  <div className="form-outline mb-4">
+                    <label className="form-label" htmlFor="password">
+                      Password
+                    </label>
+                    <input
+                      type="password"
+                      id="password"
+                      name="password"
+                      value={formData.password}
+                      onChange={handleChange}
+                      className={`form-control form-control-lg ${formErrors.password ? "is-invalid" : ""}`}
+                    />
+                    {formErrors.password && (
+                      <div className="invalid-feedback">{formErrors.password}</div>
+                    )}
+                  </div>
+
+                  <div className="form-outline mb-4">
+                    <label className="form-label" htmlFor="confirmPassword">
+                      Confirm Password
+                    </label>
+                    <input
+                      type="password"
+                      id="confirmPassword"
+                      name="confirmPassword"
+                      value={formData.confirmPassword}
+                      onChange={handleChange}
+                      className={`form-control form-control-lg ${formErrors.confirmPassword ? "is-invalid" : ""}`}
+                    />
+                    {formErrors.confirmPassword && (
+                      <div className="invalid-feedback">{formErrors.confirmPassword}</div>
+                    )}
+                  </div>
+
+                  <div className="form-outline mb-4">
+                    <label className="form-label" htmlFor="phone_number">
+                      Mobile Phone (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      id="phone_number"
+                      name="phone_number"
+                      value={formData.phone_number}
+                      onChange={handleChange}
+                      placeholder="01xxxxxxxxx"
+                      className={`form-control form-control-lg ${formErrors.phone_number ? "is-invalid" : ""}`}
+                    />
+                    {formErrors.phone_number && (
+                      <div className="invalid-feedback">{formErrors.phone_number}</div>
+                    )}
+                  </div>
+
+                  <div className="d-flex justify-content-between align-items-center pt-3">
+                    <button
+                      type="submit"
+                      className="btn btn-success me-3"
+                      disabled={loading || registrationSuccess}
+                    >
+                      {loading ? (
+                        <>
+                          <span
+                            className="spinner-border spinner-border-sm me-2"
+                            role="status"
+                            aria-hidden="true"
+                          ></span>
+                          Registering...
+                        </>
+                      ) : (
+                        "Register"
+                      )}
+                    </button>
+                    <p className="small fw-bold mb-0">
+                      Already have an account?{" "}
+                      <Link to="/login" className="text-success">
+                        Sign In
+                      </Link>
+                    </p>
+                  </div>
+                </form>
               </div>
             </div>
           </div>
         </div>
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
