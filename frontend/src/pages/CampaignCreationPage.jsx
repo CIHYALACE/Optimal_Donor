@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -10,17 +10,22 @@ import {
 } from "../store/slices/campaignsSlice";
 import { fetchCategories } from "../store/slices/categoriesSlice";
 import { fetchTags, createTag } from "../store/slices/tagsSlice";
+import ProgressBar from "../components/ui/ProgressBar";
 import { formatApiError } from "../utils/formatError";
-import Swal from "sweetalert2";
+import { FALLBACK_CAMPAIGN_IMAGE, getCampaignImage } from "../utils/media";
+import { useFeedback } from "../components/ui/FeedbackProvider";
 
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const QUICK_GOALS = [500, 1000, 5000, 10000];
 
 export default function CampaignCreationPage() {
   const { id } = useParams();
   const isEditMode = Boolean(id);
+  const fileInputRef = useRef(null);
 
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { toast } = useFeedback();
 
   const { currentCampaign, loading, error } = useSelector((state) => state.campaigns);
   const { user } = useSelector((state) => state.auth);
@@ -36,6 +41,8 @@ export default function CampaignCreationPage() {
     tag_ids: [],
     images: [],
   });
+  const [imagePreviews, setImagePreviews] = useState([]);
+  const [dragging, setDragging] = useState(false);
   const [newTagName, setNewTagName] = useState("");
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -54,7 +61,7 @@ export default function CampaignCreationPage() {
   useEffect(() => {
     if (isEditMode && currentCampaign && String(currentCampaign.id) === String(id)) {
       if (user && currentCampaign.owner_id && user.id !== currentCampaign.owner_id) {
-        Swal.fire("Unauthorized", "You can only edit your own campaigns.", "error");
+        toast.error("Unauthorized", "You can only edit your own campaigns.");
         navigate(`/campaigns/${id}`);
         return;
       }
@@ -70,7 +77,15 @@ export default function CampaignCreationPage() {
         tag_ids: (currentCampaign.tags || []).map((t) => t.id),
       }));
     }
-  }, [isEditMode, currentCampaign, id, user, navigate]);
+  }, [isEditMode, currentCampaign, id, user, navigate, toast]);
+
+  useEffect(() => {
+    const urls = formData.images.map((file) => URL.createObjectURL(file));
+    setImagePreviews(urls);
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [formData.images]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -103,12 +118,13 @@ export default function CampaignCreationPage() {
       }));
       setNewTagName("");
     } catch (err) {
-      Swal.fire("Tag Error", formatApiError(err, "Could not create tag."), "error");
+      toast.error("Tag Error", formatApiError(err, "Could not create tag."));
     }
   };
 
-  const handleImageChange = (e) => {
-    const files = Array.from(e.target.files || []);
+  const appendImages = (incomingFiles) => {
+    const files = Array.from(incomingFiles || []);
+    if (files.length === 0) return;
     const invalidFile = files.find(
       (f) => !f.type.startsWith("image/") || f.size > MAX_IMAGE_SIZE_BYTES
     );
@@ -120,7 +136,14 @@ export default function CampaignCreationPage() {
       return;
     }
     setFormErrors((prev) => ({ ...prev, images: "" }));
-    setFormData((prev) => ({ ...prev, images: files }));
+    setFormData((prev) => ({ ...prev, images: [...prev.images, ...files] }));
+  };
+
+  const handleRemoveImage = (idxToRemove) => {
+    setFormData((prev) => ({
+      ...prev,
+      images: prev.images.filter((_, idx) => idx !== idxToRemove),
+    }));
   };
 
   const validateForm = () => {
@@ -175,12 +198,11 @@ export default function CampaignCreationPage() {
         }
       }
 
-      Swal.fire(
-        isEditMode ? "Campaign Updated" : "Campaign Created",
+      toast.success(
+        isEditMode ? "Campaign updated" : "Campaign launched!",
         isEditMode
           ? "Your changes have been saved."
-          : "Your campaign is live and ready for donations!",
-        "success"
+          : "Your fundraiser is now live and ready for donations."
       );
       navigate(`/campaigns/${savedCampaign.id}`);
     } catch (err) {
@@ -190,52 +212,73 @@ export default function CampaignCreationPage() {
     }
   };
 
+  const selectedCategoryName =
+    categories.find((c) => String(c.id) === String(formData.category))?.name || "Category";
+  const previewCover =
+    imagePreviews[0] ||
+    (isEditMode && currentCampaign ? getCampaignImage(currentCampaign) : FALLBACK_CAMPAIGN_IMAGE);
+
   return (
-    <div className="container mt-5 mb-5">
-      <div className="row justify-content-center">
-        <div className="col-12 col-lg-8">
-          <div className="mb-3">
-            <Link
-              to={isEditMode ? `/campaigns/${id}` : "/campaigns"}
-              className="btn btn-outline-success btn-sm"
-            >
-              <i className="fa-solid fa-arrow-left me-2" aria-hidden="true"></i>
-              {isEditMode ? "Back to Campaign" : "Back to Campaigns"}
-            </Link>
-          </div>
+    <div className="container py-5">
+      <div className="mb-4">
+        <Link
+          to={isEditMode ? `/campaigns/${id}` : "/campaigns"}
+          className="btn btn-outline-secondary btn-sm px-3"
+        >
+          <i className="fa-solid fa-arrow-left me-2" aria-hidden="true"></i>
+          {isEditMode ? "Back to Campaign" : "Back to Campaigns"}
+        </Link>
+      </div>
 
-          <div className="card border-0 shadow-sm border-top border-success border-2">
-            <div className="card-body p-4">
-              <h2 className="text-center perfect-font mb-4">
-                {isEditMode ? "Edit Campaign" : "Create Your Campaign"}
-              </h2>
+      <div className="row g-4 align-items-start">
+        {/* Left Form Column */}
+        <div className="col-12 col-lg-7">
+          <div className="od-card p-4 p-md-5">
+            <div className="mb-4">
+              <span className="od-section-kicker d-block mb-1">
+                {isEditMode ? "Campaign Studio" : "Launch Fundraiser"}
+              </span>
+              <h1 className="h2 fw-bold mb-1">
+                {isEditMode ? "Edit Your Campaign" : "Create a New Campaign"}
+              </h1>
+              <p className="text-muted small mb-0">
+                Craft a compelling title, transparent goal, and photos to inspire donors.
+              </p>
+            </div>
 
-              {(formErrors.submit || error) && (
-                <div className="alert alert-danger" role="alert">
-                  {formErrors.submit || formatApiError(error, "Something went wrong.")}
-                </div>
-              )}
+            {(formErrors.submit || error) && (
+              <div className="alert alert-danger rounded-3 small" role="alert">
+                {formErrors.submit || formatApiError(error, "Something went wrong.")}
+              </div>
+            )}
 
-              <form onSubmit={handleSubmit}>
-                <div className="mb-3">
-                  <label htmlFor="campaignTitle" className="form-label">
-                    Campaign Title
-                  </label>
+            <form onSubmit={handleSubmit}>
+              {/* Basics */}
+              <div className="mb-3">
+                <label htmlFor="campaignTitle" className="form-label">
+                  Campaign Title
+                </label>
+                <div className="od-field-wrap">
+                  <i className="fa-solid fa-heading od-field-icon" aria-hidden="true"></i>
                   <input
                     id="campaignTitle"
                     type="text"
+                    placeholder="e.g., Clean Water Well for Rural Village"
                     className={`form-control ${formErrors.title ? "is-invalid" : ""}`}
                     name="title"
                     value={formData.title}
                     onChange={handleChange}
                   />
-                  {formErrors.title && <div className="invalid-feedback">{formErrors.title}</div>}
                 </div>
+                {formErrors.title && <div className="text-danger small mt-1">{formErrors.title}</div>}
+              </div>
 
-                <div className="mb-3">
-                  <label htmlFor="campaignCategory" className="form-label">
-                    Category
-                  </label>
+              <div className="mb-3">
+                <label htmlFor="campaignCategory" className="form-label">
+                  Category
+                </label>
+                <div className="od-field-wrap">
+                  <i className="fa-solid fa-folder-open od-field-icon" aria-hidden="true"></i>
                   <select
                     id="campaignCategory"
                     className={`form-select ${formErrors.category ? "is-invalid" : ""}`}
@@ -251,35 +294,43 @@ export default function CampaignCreationPage() {
                       </option>
                     ))}
                   </select>
-                  {formErrors.category && (
-                    <div className="invalid-feedback">{formErrors.category}</div>
-                  )}
                 </div>
+                {formErrors.category && (
+                  <div className="text-danger small mt-1">{formErrors.category}</div>
+                )}
+              </div>
 
-                <div className="row">
-                  <div className="col-md-6 mb-3">
-                    <label htmlFor="campaignGoal" className="form-label">
-                      Goal Amount ($)
-                    </label>
+              {/* Goal & Timeline */}
+              <div className="row g-3 mb-2">
+                <div className="col-md-6">
+                  <label htmlFor="campaignGoal" className="form-label">
+                    Goal Amount ($)
+                  </label>
+                  <div className="od-field-wrap">
+                    <i className="fa-solid fa-dollar-sign od-field-icon" aria-hidden="true"></i>
                     <input
                       id="campaignGoal"
                       type="number"
                       step="0.01"
+                      placeholder="5000"
                       className={`form-control ${formErrors.goal_amount ? "is-invalid" : ""}`}
                       name="goal_amount"
                       value={formData.goal_amount}
                       onChange={handleChange}
                       min="1"
                     />
-                    {formErrors.goal_amount && (
-                      <div className="invalid-feedback">{formErrors.goal_amount}</div>
-                    )}
                   </div>
+                  {formErrors.goal_amount && (
+                    <div className="text-danger small mt-1">{formErrors.goal_amount}</div>
+                  )}
+                </div>
 
-                  <div className="col-md-6 mb-3">
-                    <label htmlFor="campaignEndDate" className="form-label">
-                      End Date
-                    </label>
+                <div className="col-md-6">
+                  <label htmlFor="campaignEndDate" className="form-label">
+                    End Date
+                  </label>
+                  <div className="od-field-wrap">
+                    <i className="fa-regular fa-calendar od-field-icon" aria-hidden="true"></i>
                     <input
                       id="campaignEndDate"
                       type="date"
@@ -289,117 +340,268 @@ export default function CampaignCreationPage() {
                       onChange={handleChange}
                       min={new Date().toISOString().split("T")[0]}
                     />
-                    {formErrors.end_date && (
-                      <div className="invalid-feedback">{formErrors.end_date}</div>
-                    )}
                   </div>
-                </div>
-
-                <div className="mb-3">
-                  <label htmlFor="campaignDescription" className="form-label">
-                    Campaign Description
-                  </label>
-                  <textarea
-                    id="campaignDescription"
-                    className={`form-control ${formErrors.description ? "is-invalid" : ""}`}
-                    name="description"
-                    value={formData.description}
-                    onChange={handleChange}
-                    rows="5"
-                  ></textarea>
-                  {formErrors.description && (
-                    <div className="invalid-feedback">{formErrors.description}</div>
+                  {formErrors.end_date && (
+                    <div className="text-danger small mt-1">{formErrors.end_date}</div>
                   )}
                 </div>
+              </div>
 
-                {/* Tags Selection */}
-                <div className="mb-3">
-                  <label className="form-label d-block">Tags</label>
-                  <div className="d-flex flex-wrap gap-2 mb-2">
-                    {tags.map((tag) => {
-                      const selected = formData.tag_ids.includes(tag.id);
-                      return (
-                        <button
-                          key={tag.id}
-                          type="button"
-                          onClick={() => handleTagToggle(tag.id)}
-                          className={`btn btn-sm ${
-                            selected ? "btn-success" : "btn-outline-secondary"
-                          }`}
-                        >
-                          #{tag.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="input-group input-group-sm" style={{ maxWidth: "320px" }}>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="Add new tag..."
-                      aria-label="New tag name"
-                      value={newTagName}
-                      onChange={(e) => setNewTagName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleAddTag();
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-outline-success"
-                      onClick={handleAddTag}
-                    >
-                      + Add Tag
-                    </button>
-                  </div>
-                </div>
-
-                <div className="mb-4">
-                  <label htmlFor="campaignImages" className="form-label">
-                    {isEditMode ? "Add More Campaign Images" : "Campaign Images"}
-                  </label>
-                  <input
-                    id="campaignImages"
-                    type="file"
-                    className={`form-control ${formErrors.images ? "is-invalid" : ""}`}
-                    multiple
-                    accept="image/*"
-                    onChange={handleImageChange}
-                  />
-                  {formErrors.images && (
-                    <div className="invalid-feedback">{formErrors.images}</div>
-                  )}
-                  <small className="text-muted">
-                    Select one or more images (up to 5 MB each).
-                  </small>
-                </div>
-
-                <div className="d-grid">
+              <div className="d-flex flex-wrap gap-2 mb-4">
+                {QUICK_GOALS.map((amt) => (
                   <button
-                    type="submit"
-                    className="btn btn-success btn-lg"
-                    disabled={loading || submitting}
+                    key={amt}
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, goal_amount: String(amt) }))}
+                    className={`category-chip py-1 px-3 ${
+                      Number(formData.goal_amount) === amt ? "active" : ""
+                    }`}
+                    style={{ fontSize: "0.78rem" }}
                   >
-                    {loading || submitting ? (
-                      <>
-                        <span
-                          className="spinner-border spinner-border-sm me-2"
-                          role="status"
-                          aria-hidden="true"
-                        ></span>
-                        {isEditMode ? "Saving Changes..." : "Creating Campaign..."}
-                      </>
-                    ) : isEditMode ? (
-                      "Save Changes"
-                    ) : (
-                      "Create Campaign"
-                    )}
+                    ${amt.toLocaleString()}
+                  </button>
+                ))}
+              </div>
+
+              {/* Description */}
+              <div className="mb-4">
+                <div className="d-flex justify-content-between align-items-center">
+                  <label htmlFor="campaignDescription" className="form-label">
+                    Campaign Story &amp; Details
+                  </label>
+                  <small className="text-muted">{formData.description.length} chars</small>
+                </div>
+                <textarea
+                  id="campaignDescription"
+                  className={`form-control ${formErrors.description ? "is-invalid" : ""}`}
+                  name="description"
+                  placeholder="Share who this fundraiser helps, how donations will be used, and why it matters..."
+                  value={formData.description}
+                  onChange={handleChange}
+                  rows="5"
+                ></textarea>
+                {formErrors.description && (
+                  <div className="text-danger small mt-1">{formErrors.description}</div>
+                )}
+              </div>
+
+              {/* Tags */}
+              <div className="mb-4 p-3 rounded-4" style={{ background: "var(--bg-page)" }}>
+                <label className="form-label d-block mb-2">Tags</label>
+                <div className="d-flex flex-wrap gap-2 mb-3">
+                  {tags.map((tag) => {
+                    const selected = formData.tag_ids.includes(tag.id);
+                    return (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        onClick={() => handleTagToggle(tag.id)}
+                        className={`category-chip py-1 px-3 ${selected ? "active" : ""}`}
+                        style={{ fontSize: "0.8rem" }}
+                      >
+                        #{tag.name}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="d-flex gap-2" style={{ maxWidth: "320px" }}>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    placeholder="Add custom tag..."
+                    aria-label="New tag name"
+                    value={newTagName}
+                    onChange={(e) => setNewTagName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddTag();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline-success btn-sm px-3 flex-shrink-0"
+                    onClick={handleAddTag}
+                  >
+                    + Add
                   </button>
                 </div>
-              </form>
+              </div>
+
+              {/* Interactive Multi-Image Dropzone */}
+              <div className="mb-4">
+                <span className="form-label d-block">
+                  {isEditMode ? "Add More Photos" : "Campaign Photos"}
+                </span>
+                <label
+                  htmlFor="campaignImages"
+                  className={`od-dropzone d-block mb-0 ${dragging ? "dragging" : ""}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragging(false);
+                    appendImages(e.dataTransfer.files);
+                  }}
+                >
+                  <div
+                    className="rounded-circle d-inline-flex align-items-center justify-content-center mb-2"
+                    style={{ width: "48px", height: "48px", background: "var(--brand-50)", color: "var(--brand-600)" }}
+                  >
+                    <i className="fa-solid fa-cloud-arrow-up fs-5" aria-hidden="true"></i>
+                  </div>
+                  <div className="fw-semibold small mb-1">
+                    Drag &amp; drop photos here, or{" "}
+                    <span style={{ color: "var(--brand-600)" }}>browse files</span>
+                  </div>
+                  <div className="text-muted mb-2" style={{ fontSize: "0.78rem" }}>
+                    PNG, JPG, WebP — up to 5 MB each
+                  </div>
+                  <span className="btn btn-outline-success btn-sm px-3">
+                    <i className="fa-regular fa-image me-1" aria-hidden="true"></i>
+                    Choose Photos
+                  </span>
+                </label>
+                <input
+                  ref={fileInputRef}
+                  id="campaignImages"
+                  type="file"
+                  className="visually-hidden"
+                  multiple
+                  accept="image/*"
+                  onChange={(e) => {
+                    appendImages(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                {formErrors.images && (
+                  <div className="text-danger small mt-1">{formErrors.images}</div>
+                )}
+
+                {imagePreviews.length > 0 && (
+                  <div className="d-flex flex-wrap gap-2 mt-3">
+                    {imagePreviews.map((url, idx) => (
+                      <div
+                        key={url}
+                        className="position-relative rounded-3 overflow-hidden border"
+                        style={{ width: "86px", height: "68px" }}
+                      >
+                        <img
+                          src={url}
+                          alt={`Selected upload ${idx + 1}`}
+                          className="w-100 h-100 object-fit-cover"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Remove photo ${idx + 1}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveImage(idx);
+                          }}
+                          className="position-absolute top-0 end-0 m-1 border-0 rounded-circle d-flex align-items-center justify-content-center"
+                          style={{
+                            width: "22px",
+                            height: "22px",
+                            background: "rgba(15,23,42,0.75)",
+                            color: "#fff",
+                            fontSize: "0.7rem",
+                          }}
+                        >
+                          <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="d-grid">
+                <button
+                  type="submit"
+                  className="btn btn-success btn-lg py-3"
+                  disabled={loading || submitting}
+                >
+                  {loading || submitting ? (
+                    <>
+                      <span
+                        className="spinner-border spinner-border-sm me-2"
+                        role="status"
+                        aria-hidden="true"
+                      ></span>
+                      {isEditMode ? "Saving Changes..." : "Publishing Campaign..."}
+                    </>
+                  ) : isEditMode ? (
+                    "Save Changes"
+                  ) : (
+                    <>
+                      <i className="fa-solid fa-rocket me-2" aria-hidden="true"></i>
+                      Launch Campaign
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        {/* Right Live Preview Column */}
+        <div className="col-12 col-lg-5">
+          <div className="od-sticky-sidebar">
+            <div className="mb-2 d-flex align-items-center justify-content-between">
+              <span className="od-section-kicker">Live Card Preview</span>
+              <span className="small text-muted">How donors see your campaign</span>
+            </div>
+
+            <div className="od-card card overflow-hidden">
+              <div className="od-card-img-wrap" style={{ height: "220px" }}>
+                <img
+                  src={previewCover}
+                  alt="Campaign preview"
+                  className="w-100 h-100 object-fit-cover"
+                />
+                <div className="position-absolute top-0 start-0 end-0 p-3 d-flex justify-content-between">
+                  <span className="od-glass-pill-light text-capitalize">
+                    {selectedCategoryName}
+                  </span>
+                  <span className="od-glass-pill">active</span>
+                </div>
+              </div>
+
+              <div className="card-body p-4">
+                <h2 className="h5 fw-bold mb-2 line-clamp-2">
+                  {formData.title.trim() || "Your Campaign Title"}
+                </h2>
+                <p className="small text-muted line-clamp-3 mb-3">
+                  {formData.description.trim() ||
+                    "Your campaign story will appear here so supporters immediately understand your impact."}
+                </p>
+
+                <div className="d-flex justify-content-between small mb-1">
+                  <span className="fw-bold" style={{ color: "var(--brand-700)" }}>
+                    ${isEditMode ? Number(currentCampaign?.raised_amount || 0).toLocaleString() : "0"}{" "}
+                    <span className="fw-normal text-muted">raised</span>
+                  </span>
+                  <span className="text-muted fw-semibold">
+                    Goal: ${Number(formData.goal_amount || 0).toLocaleString()}
+                  </span>
+                </div>
+
+                <ProgressBar
+                  currentAmount={isEditMode ? currentCampaign?.raised_amount || 0 : 0}
+                  totalAmount={Number(formData.goal_amount || 100)}
+                />
+
+                <div className="d-grid mt-3">
+                  <span className="btn btn-success btn-sm py-2 disabled">
+                    <i className="fa-solid fa-hand-holding-heart me-2" aria-hidden="true"></i>
+                    Donate Now
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

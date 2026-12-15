@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -9,30 +9,8 @@ import {
 } from "../store/slices/usersSlice";
 import { logoutUser, loadUser } from "../store/slices/authSlice";
 import { fetchUserDonations } from "../store/slices/donationsSlice";
-import {
-  Card,
-  Button,
-  Container,
-  Modal,
-  Form,
-  Row,
-  Col,
-  Badge,
-  Tabs,
-  Tab,
-  Table,
-} from "react-bootstrap";
-import {
-  FaEdit,
-  FaSignOutAlt,
-  FaTrash,
-  FaUser,
-  FaDollarSign,
-  FaCalendarAlt,
-  FaGift,
-} from "react-icons/fa";
-import { FaLocationDot } from "react-icons/fa6";
-import Swal from "sweetalert2";
+import { Container, Row, Col, Button } from "react-bootstrap";
+import { useFeedback } from "../components/ui/FeedbackProvider";
 import { formatApiError } from "../utils/formatError";
 import {
   FALLBACK_AVATAR_IMAGE,
@@ -42,14 +20,18 @@ import {
 import ProgressBar from "../components/ui/ProgressBar";
 
 const MAX_AVATAR_SIZE_BYTES = 5 * 1024 * 1024;
+const BIO_MAX_LENGTH = 300;
 
 export default function UserProfile() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const fileInputRef = useRef(null);
+  const { toast, confirm } = useFeedback();
+
   const { userProfile, loading, saving, error } = useSelector((state) => state.users);
   const { userDonations, loading: donationsLoading } = useSelector((state) => state.donations);
 
-  const [showEditModal, setShowEditModal] = useState(false);
+  const [activeTab, setActiveTab] = useState("campaigns");
   const [formData, setFormData] = useState({
     name: "",
     bio: "",
@@ -59,7 +41,7 @@ export default function UserProfile() {
   });
   const [previewUrl, setPreviewUrl] = useState(null);
   const [formError, setFormError] = useState(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [draggingPhoto, setDraggingPhoto] = useState(false);
 
   useEffect(() => {
     dispatch(fetchMyProfile());
@@ -94,16 +76,10 @@ export default function UserProfile() {
     navigate("/");
   };
 
-  const handleEditProfile = () => {
-    setFormError(null);
-    setShowEditModal(true);
-  };
-
-  const handlePictureChange = (e) => {
-    const file = e.target.files?.[0];
+  const applySelectedFile = (file) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setFormError("Please select a valid image file.");
+      setFormError("Please select a valid image file (JPG, PNG, WebP).");
       return;
     }
     if (file.size > MAX_AVATAR_SIZE_BYTES) {
@@ -114,7 +90,18 @@ export default function UserProfile() {
     setFormData((prev) => ({ ...prev, picture: file }));
   };
 
-  const handleSaveProfile = async () => {
+  const handlePictureChange = (e) => {
+    applySelectedFile(e.target.files?.[0]);
+  };
+
+  const handlePhotoDrop = (e) => {
+    e.preventDefault();
+    setDraggingPhoto(false);
+    applySelectedFile(e.dataTransfer.files?.[0]);
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
     setFormError(null);
     if (!formData.name.trim()) {
       setFormError("Full name is required.");
@@ -135,8 +122,7 @@ export default function UserProfile() {
     try {
       await dispatch(updateMyProfile(payload)).unwrap();
       dispatch(loadUser());
-      setShowEditModal(false);
-      Swal.fire("Saved", "Your profile has been updated.", "success");
+      toast.success("Profile updated", "Your profile changes have been saved.");
     } catch (err) {
       setFormError(formatApiError(err, "Failed to update profile."));
     }
@@ -146,15 +132,23 @@ export default function UserProfile() {
     const userId = userProfile?.user?.id;
     if (!userId) return;
 
+    const ok = await confirm({
+      title: "Delete your account?",
+      message: "This will permanently delete your account and all associated data. This cannot be undone.",
+      confirmText: "Delete Forever",
+      cancelText: "Keep Account",
+      variant: "danger",
+    });
+    if (!ok) return;
+
     try {
       await dispatch(deleteUserAccount(userId)).unwrap();
       await dispatch(logoutUser());
       dispatch(clearUserProfile());
-      setShowDeleteConfirm(false);
-      Swal.fire("Account Deleted", "Your account has been permanently removed.", "success");
+      toast.success("Account deleted", "Your account has been permanently removed.");
       navigate("/");
     } catch (err) {
-      Swal.fire("Error", formatApiError(err, "Failed to delete account."), "error");
+      toast.error("Delete failed", formatApiError(err, "Failed to delete account."));
     }
   };
 
@@ -162,17 +156,13 @@ export default function UserProfile() {
     return (
       <Container
         className="d-flex justify-content-center align-items-center"
-        style={{ minHeight: "60vh" }}
+        style={{ minHeight: "65vh" }}
       >
         <div className="text-center">
-          <div
-            className="spinner-border text-success"
-            role="status"
-            style={{ width: "3rem", height: "3rem" }}
-          >
+          <div className="spinner-border text-success" role="status">
             <span className="visually-hidden">Loading...</span>
           </div>
-          <p className="mt-3 text-muted">Loading your profile...</p>
+          <p className="mt-3 text-muted small">Loading your dashboard...</p>
         </div>
       </Container>
     );
@@ -182,482 +172,660 @@ export default function UserProfile() {
     return (
       <Container
         className="d-flex justify-content-center align-items-center"
-        style={{ minHeight: "60vh" }}
+        style={{ minHeight: "65vh" }}
       >
-        <div className="text-center">
-          <div className="alert alert-danger">
-            <h4>Error Loading Profile</h4>
-            <p>{formatApiError(error, "Unable to load profile.")}</p>
-            <Button variant="outline-danger" onClick={() => dispatch(fetchMyProfile())}>
-              Try Again
-            </Button>
-          </div>
+        <div className="od-card p-5 text-center" style={{ maxWidth: "460px" }}>
+          <h4 className="fw-bold mb-2">Unable to load profile</h4>
+          <p className="text-muted small mb-4">
+            {formatApiError(error, "Something went wrong while loading your profile.")}
+          </p>
+          <Button variant="success" onClick={() => dispatch(fetchMyProfile())}>
+            Retry
+          </Button>
         </div>
       </Container>
     );
   }
 
+  const createdCampaigns = userProfile?.created_campaigns || [];
+  const donatedCampaigns = userProfile?.donated_campaigns || [];
+  const totalRaised = createdCampaigns.reduce(
+    (sum, c) => sum + Number(c.raised_amount || 0),
+    0
+  );
+  const activeCount = createdCampaigns.filter((c) => c.status === "active").length;
   const avatarSrc = getMediaUrl(userProfile?.picture, FALLBACK_AVATAR_IMAGE);
 
   return (
-    <Container fluid className="p-0">
-      {/* Hero Banner Section */}
+    <div className="pb-5">
+      {/* Sleek Deep-Forest Cover Banner */}
       <div
-        className="position-relative"
-        style={{
-          background: "linear-gradient(135deg, #1e7b4a, #0f3668)",
-          minHeight: "260px",
-          overflow: "hidden",
-        }}
+        className="od-banner-mesh position-relative"
+        style={{ height: "210px" }}
       >
-        <Container className="py-5 d-flex flex-column justify-content-end">
-          <div className="d-flex flex-column flex-sm-row align-items-center gap-4">
-            <div
-              className="position-relative flex-shrink-0"
+        <Container className="h-100 d-flex justify-content-end align-items-start pt-4">
+          <div className="d-flex gap-2">
+            <Link to="/campaigns/create" className="btn btn-success btn-sm px-3 py-2">
+              <i className="fa-solid fa-plus me-1" aria-hidden="true"></i>
+              New Campaign
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="btn btn-sm px-3 py-2 text-white"
               style={{
-                width: "140px",
-                height: "140px",
-                borderRadius: "50%",
-                overflow: "hidden",
-                border: "5px solid white",
-                boxShadow: "0 4px 20px rgba(0,0,0,0.2)",
+                background: "rgba(255,255,255,0.14)",
+                backdropFilter: "blur(8px)",
+                border: "1px solid rgba(255,255,255,0.22)",
               }}
             >
-              <img
-                src={avatarSrc}
-                alt={userProfile?.user?.name || "User profile"}
-                className="w-100 h-100 object-fit-cover bg-white"
-              />
-              <button
-                type="button"
-                aria-label="Edit profile picture"
-                className="position-absolute bottom-0 end-0 p-2 bg-success border-0 rounded-circle d-flex align-items-center justify-content-center"
-                style={{ cursor: "pointer" }}
-                onClick={handleEditProfile}
-              >
-                <FaEdit color="white" size={14} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="text-white text-center text-sm-start">
-              <h1 className="fw-bold mb-1">
-                {userProfile?.user?.name || "Optimal Donor Member"}
-              </h1>
-              <div className="d-flex align-items-center justify-content-center justify-content-sm-start">
-                <FaLocationDot className="me-1" aria-hidden="true" />
-                {userProfile?.location || "Location not specified"}
-              </div>
-              <p className="mt-2 mb-0 text-light">
-                {userProfile?.bio || "No bio provided yet."}
-              </p>
-            </div>
+              <i className="fa-solid fa-right-from-bracket me-1" aria-hidden="true"></i>
+              Sign Out
+            </button>
           </div>
         </Container>
       </div>
 
-      {/* Main Content */}
-      <Container className="py-5">
-        <Row>
-          {/* Left Column - User Info */}
-          <Col lg={4}>
-            <Card className="shadow-sm mb-4">
-              <Card.Header className="bg-white border-bottom-0 pt-4">
-                <h4 className="fw-bold text-center">Profile Information</h4>
-              </Card.Header>
-              <Card.Body>
-                <div className="d-flex align-items-center mb-3">
-                  <FaUser className="text-success me-3" size={18} aria-hidden="true" />
-                  <div>
-                    <small className="text-muted">Full Name</small>
-                    <p className="mb-0 fw-bold">{userProfile?.user?.name || "—"}</p>
-                  </div>
-                </div>
-
-                <div className="d-flex align-items-center mb-3">
-                  <FaLocationDot className="me-3 text-success" aria-hidden="true" />
-                  <div>
-                    <small className="text-muted">Location</small>
-                    <p className="mb-0">{userProfile?.location || "Not specified"}</p>
-                  </div>
-                </div>
-
-                <div className="d-flex align-items-center mb-3">
-                  <FaCalendarAlt className="text-success me-3" size={18} aria-hidden="true" />
-                  <div>
-                    <small className="text-muted">Email</small>
-                    <p className="mb-0">{userProfile?.user?.email || "—"}</p>
-                  </div>
-                </div>
-
-                <div className="d-flex align-items-center mb-3">
-                  <FaGift className="text-success me-3" size={18} aria-hidden="true" />
-                  <div>
-                    <small className="text-muted">Date of Birth</small>
-                    <p className="mb-0">
-                      {userProfile?.date_of_birth
-                        ? new Date(userProfile.date_of_birth).toLocaleDateString()
-                        : "Not specified"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="d-flex align-items-center">
-                  <FaDollarSign className="text-success me-3" size={18} aria-hidden="true" />
-                  <div>
-                    <small className="text-muted">Total Donations</small>
-                    <p className="mb-0 fw-bold">
-                      ${Number(userProfile?.total_donations || 0).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-              </Card.Body>
-              <Card.Footer className="bg-white border-top-0 pb-4">
-                <div className="d-grid gap-2">
-                  <Button
-                    variant="outline-success"
-                    className="d-flex align-items-center justify-content-center"
-                    onClick={handleEditProfile}
-                  >
-                    <FaEdit className="me-2" aria-hidden="true" /> Edit Profile
-                  </Button>
-                  <Button
-                    variant="outline-danger"
-                    className="d-flex align-items-center justify-content-center"
-                    onClick={() => setShowDeleteConfirm(true)}
-                  >
-                    <FaTrash className="me-2" aria-hidden="true" /> Delete Account
-                  </Button>
-                  <Button
-                    variant="danger"
-                    className="d-flex align-items-center justify-content-center"
-                    onClick={handleLogout}
-                  >
-                    <FaSignOutAlt className="me-2" aria-hidden="true" /> Logout
-                  </Button>
-                </div>
-              </Card.Footer>
-            </Card>
-          </Col>
-
-          {/* Right Column - Campaigns & Donation History */}
-          <Col lg={8}>
-            <Card className="shadow-sm">
-              <Card.Body style={{ minHeight: "400px" }}>
-                <Tabs defaultActiveKey="campaigns" id="profile-activity-tabs" className="mb-4">
-                  <Tab
-                    eventKey="campaigns"
-                    title={`My Campaigns (${userProfile?.created_campaigns?.length || 0})`}
-                  >
-                    <div className="d-flex justify-content-between align-items-center mb-4">
-                      <h5 className="mb-0">Campaigns Created</h5>
-                      <Button variant="success" size="sm" onClick={() => navigate("/campaigns/create")}>
-                        + New Campaign
-                      </Button>
-                    </div>
-
-                    {userProfile?.created_campaigns?.length > 0 ? (
-                      <div className="row row-cols-1 row-cols-md-2 g-4">
-                        {userProfile.created_campaigns.map((campaign) => (
-                          <div key={campaign.id} className="col">
-                            <Card className="h-100">
-                              <div className="position-relative">
-                                <Card.Img
-                                  variant="top"
-                                  src={getCampaignImage(campaign)}
-                                  alt={campaign.title}
-                                  style={{ height: "150px", objectFit: "cover" }}
-                                />
-                                <Badge
-                                  bg={
-                                    campaign.status === "active"
-                                      ? "success"
-                                      : campaign.status === "completed"
-                                      ? "primary"
-                                      : "secondary"
-                                  }
-                                  className="position-absolute top-0 end-0 m-2"
-                                >
-                                  {campaign.status || "active"}
-                                </Badge>
-                              </div>
-
-                              <Card.Body>
-                                <Card.Title>{campaign.title}</Card.Title>
-                                <Card.Text className="text-muted small">
-                                  {(campaign.description || "No description provided").substring(0, 80)}
-                                  {(campaign.description || "").length > 80 ? "..." : ""}
-                                </Card.Text>
-
-                                <div className="mb-2">
-                                  <ProgressBar
-                                    currentAmount={campaign.raised_amount}
-                                    totalAmount={campaign.goal_amount}
-                                  />
-                                </div>
-
-                                <div className="d-flex justify-content-between small text-muted">
-                                  <span>
-                                    ${Number(campaign.raised_amount || 0).toLocaleString()} raised
-                                  </span>
-                                  <span>
-                                    Goal: ${Number(campaign.goal_amount || 0).toLocaleString()}
-                                  </span>
-                                </div>
-                              </Card.Body>
-
-                              <Card.Footer className="bg-white border-top-0 d-flex gap-2">
-                                <Link
-                                  to={`/campaigns/${campaign.id}`}
-                                  className="btn btn-outline-success btn-sm flex-grow-1"
-                                >
-                                  View
-                                </Link>
-                                <Link
-                                  to={`/campaigns/${campaign.id}/edit`}
-                                  className="btn btn-outline-secondary btn-sm flex-grow-1"
-                                >
-                                  Edit
-                                </Link>
-                              </Card.Footer>
-                            </Card>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-center py-5">
-                        <img
-                          src={FALLBACK_AVATAR_IMAGE}
-                          alt="No campaigns"
-                          style={{ width: "96px", opacity: 0.6 }}
-                          className="rounded-circle mb-3"
-                        />
-                        <h5 className="text-muted">No campaigns created yet</h5>
-                        <p className="text-muted">
-                          Start making a difference by creating your first campaign.
-                        </p>
-                        <Button variant="success" onClick={() => navigate("/campaigns/create")}>
-                          Create Campaign
-                        </Button>
-                      </div>
-                    )}
-                  </Tab>
-
-                  <Tab
-                    eventKey="donations"
-                    title={`Donation History (${userDonations.length})`}
-                  >
-                    <div className="d-flex justify-content-between align-items-center mb-3">
-                      <h5 className="mb-0">Your Donations</h5>
-                      <span className="badge bg-success fs-6">
-                        Total: ${Number(userProfile?.total_donations || 0).toLocaleString()}
-                      </span>
-                    </div>
-
-                    {donationsLoading && userDonations.length === 0 ? (
-                      <div className="text-center py-4">
-                        <div className="spinner-border text-success" role="status">
-                          <span className="visually-hidden">Loading donations...</span>
-                        </div>
-                      </div>
-                    ) : userDonations.length > 0 ? (
-                      <div className="table-responsive">
-                        <Table hover className="align-middle mb-0">
-                          <thead>
-                            <tr>
-                              <th>Campaign</th>
-                              <th>Amount</th>
-                              <th>Date</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {userDonations.map((donation) => (
-                              <tr key={donation.id}>
-                                <td>
-                                  {donation.campaign_id ? (
-                                    <Link
-                                      to={`/campaigns/${donation.campaign_id}`}
-                                      className="text-success fw-semibold text-decoration-none"
-                                    >
-                                      {donation.campaign}
-                                    </Link>
-                                  ) : (
-                                    donation.campaign
-                                  )}
-                                </td>
-                                <td className="fw-bold text-success">
-                                  ${Number(donation.amount).toLocaleString()}
-                                </td>
-                                <td className="text-muted small">
-                                  {donation.created_at
-                                    ? new Date(donation.created_at).toLocaleDateString()
-                                    : "—"}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </Table>
-                      </div>
-                    ) : (
-                      <div className="text-center py-5">
-                        <h5 className="text-muted">No donations yet</h5>
-                        <p className="text-muted">
-                          Explore active fundraisers and support a cause you care about.
-                        </p>
-                        <Link to="/campaigns" className="btn btn-success">
-                          Browse Campaigns
-                        </Link>
-                      </div>
-                    )}
-                  </Tab>
-                </Tabs>
-              </Card.Body>
-            </Card>
-          </Col>
-        </Row>
-      </Container>
-
-      {/* Edit Profile Modal */}
-      <Modal show={showEditModal} onHide={() => setShowEditModal(false)} size="lg" centered>
-        <Modal.Header closeButton className="border-bottom-0 pb-0">
-          <Modal.Title className="text-success">Edit Your Profile</Modal.Title>
-        </Modal.Header>
-        <Modal.Body className="pt-0">
-          <p className="text-muted mb-3">
-            Update your information to help others know you better.
-          </p>
-          {formError && (
-            <div className="alert alert-danger" role="alert">
-              {formError}
-            </div>
-          )}
-          <Form>
-            <Row>
-              <Col md={4} className="mb-4 d-flex flex-column align-items-center">
-                <div
-                  className="position-relative mb-3"
+      <Container>
+        {/* Overlapping Profile Identity Card */}
+        <div className="od-card p-4 p-md-4 mb-4" style={{ marginTop: "-72px", position: "relative", zIndex: 2 }}>
+          <div className="d-flex flex-column flex-md-row align-items-center align-items-md-end justify-content-between gap-4">
+            <div className="d-flex flex-column flex-md-row align-items-center gap-4 text-center text-md-start">
+              <div
+                className="position-relative flex-shrink-0"
+                style={{
+                  width: "116px",
+                  height: "116px",
+                  marginTop: "-44px",
+                  borderRadius: "28px",
+                  overflow: "hidden",
+                  border: "4px solid #ffffff",
+                  boxShadow: "var(--shadow-md)",
+                  background: "#ffffff",
+                }}
+              >
+                <img
+                  src={previewUrl || avatarSrc}
+                  alt={userProfile?.user?.name || "Profile"}
+                  className="w-100 h-100 object-fit-cover"
+                />
+                <button
+                  type="button"
+                  aria-label="Change profile photo"
+                  onClick={() => {
+                    setActiveTab("settings");
+                    setTimeout(() => fileInputRef.current?.click(), 50);
+                  }}
+                  className="position-absolute bottom-0 end-0 m-1 border-0 rounded-circle d-flex align-items-center justify-content-center"
                   style={{
-                    width: "140px",
-                    height: "140px",
-                    borderRadius: "50%",
-                    overflow: "hidden",
-                    border: "5px solid #f8f9fa",
-                    boxShadow: "0 4px 10px rgba(0,0,0,0.1)",
+                    width: "32px",
+                    height: "32px",
+                    background: "var(--brand-600)",
+                    color: "#ffffff",
+                    boxShadow: "var(--shadow-sm)",
                   }}
                 >
-                  <img
-                    src={previewUrl || avatarSrc}
-                    alt="Profile Preview"
-                    className="w-100 h-100 object-fit-cover bg-white"
-                  />
+                  <i className="fa-solid fa-camera" style={{ fontSize: "0.78rem" }} aria-hidden="true"></i>
+                </button>
+              </div>
+
+              <div>
+                <div className="d-flex flex-wrap align-items-center justify-content-center justify-content-md-start gap-2 mb-1">
+                  <h1 className="h3 fw-bold mb-0">
+                    {userProfile?.user?.name || "Optimal Donor Member"}
+                  </h1>
+                  <span
+                    className="badge rounded-pill px-2 py-1"
+                    style={{ background: "var(--brand-50)", color: "var(--brand-700)", fontSize: "0.74rem" }}
+                  >
+                    <i className="fa-solid fa-circle-check me-1" aria-hidden="true"></i>
+                    Verified Member
+                  </span>
                 </div>
-                <Form.Group>
-                  <Form.Label className="btn btn-sm btn-outline-success">
-                    <FaEdit className="me-2" aria-hidden="true" /> Change Picture
-                    <Form.Control
+
+                <div className="d-flex flex-wrap justify-content-center justify-content-md-start gap-3 small text-muted mb-2">
+                  <span>
+                    <i className="fa-regular fa-envelope me-1" aria-hidden="true"></i>
+                    {userProfile?.user?.email}
+                  </span>
+                  {userProfile?.location && (
+                    <span>
+                      <i className="fa-solid fa-location-dot me-1" aria-hidden="true"></i>
+                      {userProfile.location}
+                    </span>
+                  )}
+                  {userProfile?.date_of_birth && (
+                    <span>
+                      <i className="fa-regular fa-calendar me-1" aria-hidden="true"></i>
+                      {new Date(userProfile.date_of_birth).toLocaleDateString()}
+                    </span>
+                  )}
+                </div>
+
+                <p className="small mb-0" style={{ color: "var(--text-secondary)", maxWidth: "560px" }}>
+                  {userProfile?.bio || "Add a short bio in Settings to introduce yourself to supporters."}
+                </p>
+              </div>
+            </div>
+
+            <div className="d-flex gap-2 flex-shrink-0">
+              <button
+                type="button"
+                className="btn btn-outline-success btn-sm px-3 py-2"
+                onClick={() => setActiveTab("settings")}
+              >
+                <i className="fa-solid fa-sliders me-1" aria-hidden="true"></i>
+                Edit Profile
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 4-Card KPI Metrics Row */}
+        <Row className="g-3 mb-4">
+          <Col xs={6} lg={3}>
+            <div className="od-kpi-card h-100 d-flex align-items-center gap-3">
+              <span
+                className="od-kpi-icon"
+                style={{ background: "var(--brand-50)", color: "var(--brand-600)" }}
+              >
+                <i className="fa-solid fa-hand-holding-dollar" aria-hidden="true"></i>
+              </span>
+              <div>
+                <div className="small text-muted">Total Donated</div>
+                <div className="h4 fw-bold mb-0">
+                  ${Number(userProfile?.total_donations || 0).toLocaleString()}
+                </div>
+              </div>
+            </div>
+          </Col>
+
+          <Col xs={6} lg={3}>
+            <div className="od-kpi-card h-100 d-flex align-items-center gap-3">
+              <span
+                className="od-kpi-icon"
+                style={{ background: "#e0f2fe", color: "#0284c7" }}
+              >
+                <i className="fa-solid fa-bullhorn" aria-hidden="true"></i>
+              </span>
+              <div>
+                <div className="small text-muted">My Campaigns</div>
+                <div className="h4 fw-bold mb-0">
+                  {createdCampaigns.length}
+                  <span className="small fw-normal text-muted ms-1">({activeCount} active)</span>
+                </div>
+              </div>
+            </div>
+          </Col>
+
+          <Col xs={6} lg={3}>
+            <div className="od-kpi-card h-100 d-flex align-items-center gap-3">
+              <span
+                className="od-kpi-icon"
+                style={{ background: "#fef3c7", color: "#d97706" }}
+              >
+                <i className="fa-solid fa-chart-line" aria-hidden="true"></i>
+              </span>
+              <div>
+                <div className="small text-muted">Raised Together</div>
+                <div className="h4 fw-bold mb-0">${totalRaised.toLocaleString()}</div>
+              </div>
+            </div>
+          </Col>
+
+          <Col xs={6} lg={3}>
+            <div className="od-kpi-card h-100 d-flex align-items-center gap-3">
+              <span
+                className="od-kpi-icon"
+                style={{ background: "#f3e8ff", color: "#7c3aed" }}
+              >
+                <i className="fa-solid fa-heart" aria-hidden="true"></i>
+              </span>
+              <div>
+                <div className="small text-muted">Causes Backed</div>
+                <div className="h4 fw-bold mb-0">{donatedCampaigns.length}</div>
+              </div>
+            </div>
+          </Col>
+        </Row>
+
+        {/* Segmented Dashboard Tabs */}
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+          <div className="od-segmented" role="tablist" aria-label="Profile sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "campaigns"}
+              className={`od-segmented-btn ${activeTab === "campaigns" ? "active" : ""}`}
+              onClick={() => setActiveTab("campaigns")}
+            >
+              <i className="fa-solid fa-layer-group" aria-hidden="true"></i>
+              <span>My Campaigns</span>
+              <span className="od-tab-count">{createdCampaigns.length}</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "donations"}
+              className={`od-segmented-btn ${activeTab === "donations" ? "active" : ""}`}
+              onClick={() => setActiveTab("donations")}
+            >
+              <i className="fa-solid fa-receipt" aria-hidden="true"></i>
+              <span>Donation History</span>
+              <span className="od-tab-count">{userDonations.length}</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "settings"}
+              className={`od-segmented-btn ${activeTab === "settings" ? "active" : ""}`}
+              onClick={() => setActiveTab("settings")}
+            >
+              <i className="fa-solid fa-gear" aria-hidden="true"></i>
+              <span>Account Settings</span>
+            </button>
+          </div>
+        </div>
+
+        {/* TAB 1: My Campaigns */}
+        {activeTab === "campaigns" && (
+          <div>
+            {createdCampaigns.length > 0 ? (
+              <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+                {createdCampaigns.map((campaign) => {
+                  const raised = Number(campaign.raised_amount || 0);
+                  const goal = Number(campaign.goal_amount || 0);
+                  const pct = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
+
+                  return (
+                    <div key={campaign.id} className="col">
+                      <div className="od-card card h-100 hover-lift">
+                        <div className="od-card-img-wrap" style={{ height: "185px" }}>
+                          <img
+                            src={getCampaignImage(campaign)}
+                            alt={campaign.title}
+                            className="w-100 h-100 object-fit-cover"
+                          />
+                          <div className="position-absolute top-0 start-0 end-0 p-3 d-flex justify-content-between">
+                            {campaign.category?.name ? (
+                              <span className="od-glass-pill-light text-capitalize">
+                                {campaign.category.name}
+                              </span>
+                            ) : (
+                              <span />
+                            )}
+                            <span className="od-glass-pill text-capitalize">
+                              {campaign.status || "active"}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="card-body p-4 d-flex flex-column">
+                          <h3 className="h5 fw-bold mb-2 line-clamp-2">{campaign.title}</h3>
+                          <p className="small text-muted line-clamp-2 mb-3">
+                            {campaign.description || "No description provided."}
+                          </p>
+
+                          <div className="mt-auto">
+                            <div className="d-flex justify-content-between small mb-1">
+                              <span className="fw-bold" style={{ color: "var(--brand-700)" }}>
+                                ${raised.toLocaleString()} raised
+                              </span>
+                              <span className="text-muted fw-semibold">{pct}%</span>
+                            </div>
+                            <ProgressBar currentAmount={raised} totalAmount={goal} />
+                            <div className="small text-muted mt-1 mb-3">
+                              Goal: ${goal.toLocaleString()}
+                            </div>
+
+                            <div className="d-flex gap-2">
+                              <Link
+                                to={`/campaigns/${campaign.id}`}
+                                className="btn btn-success btn-sm flex-grow-1 py-2"
+                              >
+                                View
+                              </Link>
+                              <Link
+                                to={`/campaigns/${campaign.id}/edit`}
+                                className="btn btn-outline-secondary btn-sm flex-grow-1 py-2"
+                              >
+                                <i className="fa-solid fa-pen me-1" aria-hidden="true"></i>
+                                Edit
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="od-card p-5 text-center">
+                <div
+                  className="rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                  style={{ width: "64px", height: "64px", background: "var(--brand-50)", color: "var(--brand-600)" }}
+                >
+                  <i className="fa-solid fa-rocket fs-4" aria-hidden="true"></i>
+                </div>
+                <h3 className="h5 fw-bold mb-2">Launch your first fundraiser</h3>
+                <p className="text-muted small mb-4">
+                  Share your story and rally your community around a meaningful goal.
+                </p>
+                <Link to="/campaigns/create" className="btn btn-success px-4">
+                  <i className="fa-solid fa-plus me-2" aria-hidden="true"></i>
+                  Create Campaign
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: Donation History */}
+        {activeTab === "donations" && (
+          <div className="od-card p-4 p-md-5">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+              <div>
+                <h2 className="h5 fw-bold mb-1">Donation Activity</h2>
+                <p className="text-muted small mb-0">
+                  Every contribution you have made across Optimal Donor.
+                </p>
+              </div>
+              <span
+                className="fw-bold px-3 py-2 rounded-pill small"
+                style={{ background: "var(--brand-50)", color: "var(--brand-700)" }}
+              >
+                Lifetime Total: ${Number(userProfile?.total_donations || 0).toLocaleString()}
+              </span>
+            </div>
+
+            {donationsLoading && userDonations.length === 0 ? (
+              <div className="text-center py-5">
+                <div className="spinner-border text-success" role="status">
+                  <span className="visually-hidden">Loading donations...</span>
+                </div>
+              </div>
+            ) : userDonations.length > 0 ? (
+              <div className="d-flex flex-column gap-3">
+                {userDonations.map((donation) => (
+                  <div
+                    key={donation.id}
+                    className="d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-3 p-3 rounded-4 border"
+                    style={{ borderColor: "var(--border-subtle)", background: "var(--bg-page)" }}
+                  >
+                    <div className="d-flex align-items-center gap-3">
+                      <span
+                        className="od-kpi-icon"
+                        style={{ background: "var(--brand-50)", color: "var(--brand-600)" }}
+                      >
+                        <i className="fa-solid fa-hand-holding-heart" aria-hidden="true"></i>
+                      </span>
+                      <div>
+                        {donation.campaign_id ? (
+                          <Link
+                            to={`/campaigns/${donation.campaign_id}`}
+                            className="fw-bold text-decoration-none d-block"
+                            style={{ color: "var(--text-primary)" }}
+                          >
+                            {donation.campaign}
+                          </Link>
+                        ) : (
+                          <span className="fw-bold d-block">{donation.campaign}</span>
+                        )}
+                        <small className="text-muted">
+                          <i className="fa-regular fa-clock me-1" aria-hidden="true"></i>
+                          {donation.created_at
+                            ? new Date(donation.created_at).toLocaleString()
+                            : "Completed"}
+                        </small>
+                      </div>
+                    </div>
+
+                    <div className="d-flex align-items-center gap-3 ms-auto">
+                      <span
+                        className="fw-bold px-3 py-1 rounded-pill"
+                        style={{ background: "var(--brand-100)", color: "var(--brand-900)" }}
+                      >
+                        +${Number(donation.amount).toLocaleString()}
+                      </span>
+                      {donation.campaign_id && (
+                        <Link
+                          to={`/campaigns/${donation.campaign_id}`}
+                          className="btn btn-outline-success btn-sm"
+                        >
+                          View Cause
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-5">
+                <div
+                  className="rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                  style={{ width: "60px", height: "60px", background: "var(--brand-50)", color: "var(--brand-600)" }}
+                >
+                  <i className="fa-solid fa-heart fs-4" aria-hidden="true"></i>
+                </div>
+                <h5 className="fw-bold mb-2">No donations yet</h5>
+                <p className="text-muted small mb-4">
+                  Explore active fundraisers and make your first impact today.
+                </p>
+                <Link to="/campaigns" className="btn btn-success px-4">
+                  Explore Campaigns
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: Inline Modern Profile Settings + Danger Zone */}
+        {activeTab === "settings" && (
+          <Row className="g-4">
+            <Col lg={8}>
+              <div className="od-card p-4 p-md-5">
+                <h2 className="h5 fw-bold mb-1">Profile Settings</h2>
+                <p className="text-muted small mb-4">
+                  Update your public profile details and avatar photo.
+                </p>
+
+                {formError && (
+                  <div className="alert alert-danger rounded-3 small" role="alert">
+                    {formError}
+                  </div>
+                )}
+
+                <form onSubmit={handleSaveProfile}>
+                  {/* Photo Dropzone */}
+                  <div className="mb-4">
+                    <span className="form-label d-block">Profile Photo</span>
+                    <label
+                      htmlFor="profileAvatarUpload"
+                      className={`od-dropzone d-flex flex-column flex-sm-row align-items-center gap-4 text-start mb-0 ${
+                        draggingPhoto ? "dragging" : ""
+                      }`}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDraggingPhoto(true);
+                      }}
+                      onDragLeave={() => setDraggingPhoto(false)}
+                      onDrop={handlePhotoDrop}
+                    >
+                      <img
+                        src={previewUrl || avatarSrc}
+                        alt="Avatar preview"
+                        className="rounded-circle object-fit-cover flex-shrink-0"
+                        style={{
+                          width: "76px",
+                          height: "76px",
+                          border: "3px solid #ffffff",
+                          boxShadow: "var(--shadow-sm)",
+                        }}
+                      />
+                      <div>
+                        <div className="fw-semibold small mb-1">
+                          Drop a new photo here, or{" "}
+                          <span style={{ color: "var(--brand-600)" }}>browse files</span>
+                        </div>
+                        <div className="text-muted" style={{ fontSize: "0.78rem" }}>
+                          PNG, JPG or WebP up to 5 MB.
+                          {formData.picture ? ` Selected: ${formData.picture.name}` : ""}
+                        </div>
+                      </div>
+                    </label>
+                    <input
+                      ref={fileInputRef}
+                      id="profileAvatarUpload"
                       type="file"
                       accept="image/*"
-                      onChange={handlePictureChange}
-                      className="d-none"
+                      onChange={(e) => {
+                        handlePictureChange(e);
+                        e.target.value = "";
+                      }}
+                      className="visually-hidden"
                     />
-                  </Form.Label>
-                </Form.Group>
-              </Col>
+                  </div>
 
-              <Col md={8}>
-                <Row>
-                  <Col md={12} className="mb-3">
-                    <Form.Group controlId="profileName">
-                      <Form.Label>Full Name</Form.Label>
-                      <Form.Control
-                        type="text"
-                        value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        placeholder="Your full name"
-                      />
-                    </Form.Group>
-                  </Col>
+                  <Row className="g-3 mb-3">
+                    <Col md={12}>
+                      <label htmlFor="settingsName" className="form-label">
+                        Full Name
+                      </label>
+                      <div className="od-field-wrap">
+                        <i className="fa-regular fa-user od-field-icon" aria-hidden="true"></i>
+                        <input
+                          id="settingsName"
+                          type="text"
+                          className="form-control"
+                          value={formData.name}
+                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                          placeholder="Your full name"
+                          required
+                        />
+                      </div>
+                    </Col>
 
-                  <Col md={6} className="mb-3">
-                    <Form.Group controlId="profileLocation">
-                      <Form.Label>Location</Form.Label>
-                      <Form.Control
-                        type="text"
-                        value={formData.location}
-                        onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                        placeholder="City, Country"
-                      />
-                    </Form.Group>
-                  </Col>
+                    <Col md={6}>
+                      <label htmlFor="settingsLocation" className="form-label">
+                        Location
+                      </label>
+                      <div className="od-field-wrap">
+                        <i className="fa-solid fa-location-dot od-field-icon" aria-hidden="true"></i>
+                        <input
+                          id="settingsLocation"
+                          type="text"
+                          className="form-control"
+                          value={formData.location}
+                          onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                          placeholder="Cairo, Egypt"
+                        />
+                      </div>
+                    </Col>
 
-                  <Col md={6} className="mb-3">
-                    <Form.Group controlId="profileDob">
-                      <Form.Label>Date of Birth</Form.Label>
-                      <Form.Control
-                        type="date"
-                        value={formData.date_of_birth}
-                        onChange={(e) =>
-                          setFormData({ ...formData, date_of_birth: e.target.value })
-                        }
-                      />
-                    </Form.Group>
-                  </Col>
+                    <Col md={6}>
+                      <label htmlFor="settingsDob" className="form-label">
+                        Date of Birth
+                      </label>
+                      <div className="od-field-wrap">
+                        <i className="fa-regular fa-calendar od-field-icon" aria-hidden="true"></i>
+                        <input
+                          id="settingsDob"
+                          type="date"
+                          className="form-control"
+                          value={formData.date_of_birth}
+                          onChange={(e) =>
+                            setFormData({ ...formData, date_of_birth: e.target.value })
+                          }
+                        />
+                      </div>
+                    </Col>
 
-                  <Col md={12}>
-                    <Form.Group controlId="profileBio">
-                      <Form.Label>Bio</Form.Label>
-                      <Form.Control
-                        as="textarea"
-                        rows={4}
+                    <Col md={12}>
+                      <div className="d-flex justify-content-between align-items-center">
+                        <label htmlFor="settingsBio" className="form-label">
+                          Bio
+                        </label>
+                        <small className="text-muted">
+                          {(formData.bio || "").length}/{BIO_MAX_LENGTH}
+                        </small>
+                      </div>
+                      <textarea
+                        id="settingsBio"
+                        className="form-control"
+                        rows="4"
+                        maxLength={BIO_MAX_LENGTH}
                         value={formData.bio}
                         onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                        placeholder="Tell others about yourself..."
+                        placeholder="Share what causes inspire you..."
                       />
-                    </Form.Group>
-                  </Col>
-                </Row>
-              </Col>
-            </Row>
-          </Form>
-        </Modal.Body>
-        <Modal.Footer className="border-top-0">
-          <Button
-            variant="outline-secondary"
-            onClick={() => setShowEditModal(false)}
-            disabled={saving}
-          >
-            Cancel
-          </Button>
-          <Button variant="success" onClick={handleSaveProfile} disabled={saving}>
-            {saving ? "Saving..." : "Save Changes"}
-          </Button>
-        </Modal.Footer>
-      </Modal>
+                    </Col>
+                  </Row>
 
-      {/* Delete Confirmation Modal */}
-      <Modal show={showDeleteConfirm} onHide={() => setShowDeleteConfirm(false)} centered size="sm">
-        <Modal.Header closeButton className="border-bottom-0">
-          <Modal.Title className="text-danger">Delete Account</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <div className="text-center mb-3">
-            <div className="rounded-circle bg-danger bg-opacity-10 d-inline-flex p-4 mb-3">
-              <FaTrash className="text-danger" size={32} aria-hidden="true" />
-            </div>
-            <h5>Are you sure?</h5>
-            <p className="text-muted mb-0">
-              This will permanently delete your account and all associated data. This action cannot
-              be undone.
-            </p>
-          </div>
-        </Modal.Body>
-        <Modal.Footer className="border-top-0 justify-content-center">
-          <Button variant="outline-secondary" onClick={() => setShowDeleteConfirm(false)}>
-            Cancel
-          </Button>
-          <Button variant="danger" onClick={handleDeleteAccount}>
-            Delete Account
-          </Button>
-        </Modal.Footer>
-      </Modal>
-    </Container>
+                  <div className="d-flex justify-content-end gap-2 pt-2">
+                    <button
+                      type="submit"
+                      className="btn btn-success px-4 py-2"
+                      disabled={saving}
+                    >
+                      {saving ? (
+                        <>
+                          <span
+                            className="spinner-border spinner-border-sm me-2"
+                            role="status"
+                            aria-hidden="true"
+                          ></span>
+                          Saving...
+                        </>
+                      ) : (
+                        <>
+                          <i className="fa-solid fa-check me-2" aria-hidden="true"></i>
+                          Save Changes
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </Col>
+
+            <Col lg={4}>
+              <div className="od-card p-4 mb-4">
+                <h3 className="h6 fw-bold mb-2">Account Security</h3>
+                <p className="small text-muted mb-3">
+                  Your account email is <strong>{userProfile?.user?.email}</strong>. Need to update
+                  your password?
+                </p>
+                <Link to="/reset-password" className="btn btn-outline-success btn-sm w-100">
+                  <i className="fa-solid fa-key me-2" aria-hidden="true"></i>
+                  Reset Password
+                </Link>
+              </div>
+
+              <div
+                className="od-card p-4"
+                style={{ borderColor: "rgba(220, 53, 69, 0.25)", background: "#fffafa" }}
+              >
+                <h3 className="h6 fw-bold text-danger mb-2">Danger Zone</h3>
+                <p className="small text-muted mb-3">
+                  Permanently remove your account, campaigns, and profile data. This cannot be
+                  undone.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-outline-danger btn-sm w-100"
+                  onClick={handleDeleteAccount}
+                >
+                  <i className="fa-solid fa-trash me-2" aria-hidden="true"></i>
+                  Delete Account
+                </button>
+              </div>
+            </Col>
+          </Row>
+        )}
+      </Container>
+    </div>
   );
 }

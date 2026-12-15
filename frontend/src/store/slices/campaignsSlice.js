@@ -108,9 +108,7 @@ export const uploadCampaignImage = createAsyncThunk(
       formData.append("image", imageData);
       formData.append("campaign", campaignId);
 
-      const response = await apiClient.post(`${ENDPOINTS.CAMPAIGN_IMAGES}/`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      const response = await apiClient.post(`${ENDPOINTS.CAMPAIGN_IMAGES}/`, formData);
       return response.data;
     } catch (error) {
       return rejectWithValue(error.response?.data || "Failed to upload image");
