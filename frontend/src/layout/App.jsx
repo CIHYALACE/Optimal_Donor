@@ -1,40 +1,89 @@
-import { Route, Router, Routes } from "react-router-dom";
+import { lazy, Suspense, useEffect } from "react";
+import { Route, Routes } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import "../style/App.css";
 import SharedLayout from "../sharedlayout/SharedLayout";
-import HomePage from "../pages/HomePage";
-import LoginPage from "../pages/LoginPage";
-import RegisterPage from "../pages/RegisterPage";
-import UserProfile from "../pages/UserProfile";
-import CampaignsPage from "../pages/CampaignsPage";
-import CampaignDetailsPage from "../pages/CampaignDetailsPage";
-import AboutPage from "../pages/About";
-import CampaignCreationPage from "../pages/CampaignCreationPage";
-import Activate from "../pages/Activate";
-import ResetPassword from "../pages/ResetPassword";
-import ResetPasswordConfirm from "../pages/ResetPasswordConfirm";
+import ProtectedRoute from "../components/auth/ProtectedRoute";
+import { loadUser } from "../store/slices/authSlice";
+
+const HomePage = lazy(() => import("../pages/HomePage"));
+const LoginPage = lazy(() => import("../pages/LoginPage"));
+const RegisterPage = lazy(() => import("../pages/RegisterPage"));
+const UserProfile = lazy(() => import("../pages/UserProfile"));
+const CampaignsPage = lazy(() => import("../pages/CampaignsPage"));
+const CampaignDetailsPage = lazy(() => import("../pages/CampaignDetailsPage"));
+const AboutPage = lazy(() => import("../pages/About"));
+const CampaignCreationPage = lazy(() => import("../pages/CampaignCreationPage"));
+const Activate = lazy(() => import("../pages/Activate"));
+const ResetPassword = lazy(() => import("../pages/ResetPassword"));
+const ResetPasswordConfirm = lazy(() => import("../pages/ResetPasswordConfirm"));
+const NotFoundPage = lazy(() => import("../pages/NotFoundPage"));
+
+function PageLoader() {
+  return (
+    <div className="d-flex justify-content-center align-items-center py-5 my-5">
+      <div className="spinner-border text-success" role="status">
+        <span className="visually-hidden">Loading...</span>
+      </div>
+    </div>
+  );
+}
 
 function App() {
+  const dispatch = useDispatch();
+  const { isAuthenticated, user } = useSelector((state) => state.auth);
+
+  useEffect(() => {
+    if (isAuthenticated && !user) {
+      dispatch(loadUser());
+    }
+  }, [dispatch, isAuthenticated, user]);
+
   return (
-    <Routes>
-      <Route path="/" element={<SharedLayout />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/activate/:uid/:token" element={<Activate />} />
-        <Route path="/users/activate/:uid/:token" element={<Activate />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route
-          path="/password/reset/confirm/:uid/:token"
-          element={<ResetPasswordConfirm />}
-        />
-        <Route path="/profile/" element={<UserProfile />} />
-        <Route path="/campaigns" element={<CampaignsPage />} />
-        <Route path="/campaigns/:id" element={<CampaignDetailsPage />} />
-        <Route path="/campaigns/create" element={<CampaignCreationPage />} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="*" element={<h1>404</h1>} />
-      </Route>
-    </Routes>
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        <Route path="/" element={<SharedLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/activate/:uid/:token" element={<Activate />} />
+          <Route path="/users/activate/:uid/:token" element={<Activate />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route
+            path="/password/reset/confirm/:uid/:token"
+            element={<ResetPasswordConfirm />}
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <UserProfile />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/campaigns" element={<CampaignsPage />} />
+          <Route path="/campaigns/:id" element={<CampaignDetailsPage />} />
+          <Route
+            path="/campaigns/create"
+            element={
+              <ProtectedRoute>
+                <CampaignCreationPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/campaigns/:id/edit"
+            element={
+              <ProtectedRoute>
+                <CampaignCreationPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 }
 

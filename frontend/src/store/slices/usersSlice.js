@@ -1,92 +1,115 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import axios from 'axios';
-import { BASE_URL, ENDPOINTS } from '../../api/constants';
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import apiClient from "../../api/client";
+import { ENDPOINTS } from "../../api/constants";
 
 const API_URL = `${ENDPOINTS.USERS}/`;
 
-// Async thunks
+const unwrapList = (data) => (Array.isArray(data) ? data : data?.results || []);
+
 export const fetchUsers = createAsyncThunk(
-  'users/fetchUsers',
+  "users/fetchUsers",
   async (_, { rejectWithValue }) => {
     try {
-      const response = await axios.get(API_URL);
-      return response.data;
+      const response = await apiClient.get(API_URL);
+      return unwrapList(response.data);
     } catch (error) {
-      return rejectWithValue(error.response.data);
+      return rejectWithValue(error.response?.data || "Failed to fetch users");
     }
   }
 );
 
 export const fetchUserById = createAsyncThunk(
-  'users/fetchUserById',
+  "users/fetchUserById",
   async (userId, { rejectWithValue }) => {
     try {
-      const response = await axios.get(`${API_URL}${userId}/`);
+      const response = await apiClient.get(`${API_URL}${userId}/`);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response.data);
+      return rejectWithValue(error.response?.data || "Failed to fetch user");
+    }
+  }
+);
+
+export const fetchMyProfile = createAsyncThunk(
+  "users/fetchMyProfile",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.get(ENDPOINTS.MY_PROFILE);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to fetch user profile");
     }
   }
 );
 
 export const fetchUserProfile = createAsyncThunk(
-  'users/fetchUserProfile',
-  async (userId, { rejectWithValue }) => {
+  "users/fetchUserProfile",
+  async (profileId, { rejectWithValue }) => {
     try {
-      const response = await axios.get(`${ENDPOINTS.PROFILES}/${userId}/`);
+      const response = await apiClient.get(`${ENDPOINTS.PROFILES}/${profileId}/`);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response.data);
+      return rejectWithValue(error.response?.data || "Failed to fetch user profile");
+    }
+  }
+);
+
+export const updateMyProfile = createAsyncThunk(
+  "users/updateMyProfile",
+  async (profileData, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.patch(ENDPOINTS.MY_PROFILE, profileData);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to update user profile");
     }
   }
 );
 
 export const updateUserProfile = createAsyncThunk(
-  'users/updateUserProfile',
+  "users/updateUserProfile",
   async ({ userId, profileData }, { rejectWithValue }) => {
     try {
-      const response = await axios.patch(`${ENDPOINTS.PROFILES}/${userId}/`, profileData);
+      const response = await apiClient.patch(`${ENDPOINTS.PROFILES}/${userId}/`, profileData);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response.data);
+      return rejectWithValue(error.response?.data || "Failed to update user profile");
     }
   }
 );
 
 export const deleteUserAccount = createAsyncThunk(
-  'users/deleteUserAccount',
+  "users/deleteUserAccount",
   async (userId, { rejectWithValue }) => {
     try {
-      const response = await axios.delete(`${ENDPOINTS.USERS}/${userId}/`, {
-        headers: {
-          Authorization: `Bearer ${sessionStorage.getItem('accessToken')}`,
-        },
-      });
-      return response.data;
+      await apiClient.delete(`${ENDPOINTS.USERS}/${userId}/`);
+      return userId;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to delete account');
+      return rejectWithValue(error.response?.data || "Failed to delete account");
     }
   }
 );
 
-// Slice
 const usersSlice = createSlice({
-  name: 'users',
+  name: "users",
   initialState: {
     users: [],
     currentUser: null,
     userProfile: null,
     loading: false,
+    saving: false,
     error: null,
   },
   reducers: {
     clearUserError: (state) => {
       state.error = null;
     },
+    clearUserProfile: (state) => {
+      state.userProfile = null;
+    },
   },
   extraReducers: (builder) => {
     builder
-      // Fetch users
       .addCase(fetchUsers.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -97,10 +120,9 @@ const usersSlice = createSlice({
       })
       .addCase(fetchUsers.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || 'Failed to fetch users';
+        state.error = action.payload || "Failed to fetch users";
       })
-      
-      // Fetch user by ID
+
       .addCase(fetchUserById.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -111,10 +133,22 @@ const usersSlice = createSlice({
       })
       .addCase(fetchUserById.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || 'Failed to fetch user';
+        state.error = action.payload || "Failed to fetch user";
       })
-      
-      // Fetch user profile
+
+      .addCase(fetchMyProfile.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(fetchMyProfile.fulfilled, (state, action) => {
+        state.loading = false;
+        state.userProfile = action.payload;
+      })
+      .addCase(fetchMyProfile.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload || "Failed to fetch user profile";
+      })
+
       .addCase(fetchUserProfile.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -125,24 +159,50 @@ const usersSlice = createSlice({
       })
       .addCase(fetchUserProfile.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || 'Failed to fetch user profile';
+        state.error = action.payload || "Failed to fetch user profile";
       })
-      
-      // Update user profile
+
+      .addCase(updateMyProfile.pending, (state) => {
+        state.saving = true;
+        state.error = null;
+      })
+      .addCase(updateMyProfile.fulfilled, (state, action) => {
+        state.saving = false;
+        state.userProfile = action.payload;
+      })
+      .addCase(updateMyProfile.rejected, (state, action) => {
+        state.saving = false;
+        state.error = action.payload || "Failed to update user profile";
+      })
+
       .addCase(updateUserProfile.pending, (state) => {
-        state.loading = true;
+        state.saving = true;
         state.error = null;
       })
       .addCase(updateUserProfile.fulfilled, (state, action) => {
-        state.loading = false;
+        state.saving = false;
         state.userProfile = action.payload;
       })
       .addCase(updateUserProfile.rejected, (state, action) => {
+        state.saving = false;
+        state.error = action.payload || "Failed to update user profile";
+      })
+
+      .addCase(deleteUserAccount.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(deleteUserAccount.fulfilled, (state) => {
         state.loading = false;
-        state.error = action.payload || 'Failed to update user profile';
+        state.userProfile = null;
+        state.currentUser = null;
+      })
+      .addCase(deleteUserAccount.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload || "Failed to delete account";
       });
   },
 });
 
-export const { clearUserError } = usersSlice.actions;
+export const { clearUserError, clearUserProfile } = usersSlice.actions;
 export default usersSlice.reducer;

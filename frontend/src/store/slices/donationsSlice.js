@@ -1,63 +1,50 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import axios from 'axios';
-import { BASE_URL, ENDPOINTS } from '../../api/constants';
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import apiClient from "../../api/client";
+import { ENDPOINTS } from "../../api/constants";
 
 const API_URL = `${ENDPOINTS.DONATIONS}/`;
+const unwrapList = (data) => (Array.isArray(data) ? data : data?.results || []);
 
-// Async thunks
 export const fetchUserDonations = createAsyncThunk(
-  'donations/fetchUserDonations',
+  "donations/fetchUserDonations",
   async (_, { rejectWithValue }) => {
     try {
-      const response = await axios.get(API_URL);
-      return response.data;
+      const response = await apiClient.get(API_URL);
+      return unwrapList(response.data);
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to fetch donations');
+      return rejectWithValue(error.response?.data || "Failed to fetch donations");
     }
   }
 );
 
 export const fetchCampaignDonations = createAsyncThunk(
-  'donations/fetchCampaignDonations',
+  "donations/fetchCampaignDonations",
   async (campaignId, { rejectWithValue }) => {
     try {
-      const response = await axios.get(API_URL, { 
-        params: { campaign: campaignId } 
+      const response = await apiClient.get(API_URL, {
+        params: { campaign: campaignId },
       });
-      return response.data;
+      return unwrapList(response.data);
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to fetch campaign donations');
-    }
-  }
-);
-
-export const createDonation = createAsyncThunk(
-  'donations/createDonation',
-  async (donationData, { rejectWithValue }) => {
-    try {
-      const response = await axios.post(API_URL, donationData);
-      return response.data;
-    } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to create donation');
+      return rejectWithValue(error.response?.data || "Failed to fetch campaign donations");
     }
   }
 );
 
 export const fetchDonationById = createAsyncThunk(
-  'donations/fetchDonationById',
+  "donations/fetchDonationById",
   async (donationId, { rejectWithValue }) => {
     try {
-      const response = await axios.get(`${API_URL}${donationId}/`);
+      const response = await apiClient.get(`${API_URL}${donationId}/`);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to fetch donation');
+      return rejectWithValue(error.response?.data || "Failed to fetch donation");
     }
   }
 );
 
-// Slice
 const donationsSlice = createSlice({
-  name: 'donations',
+  name: "donations",
   initialState: {
     userDonations: [],
     campaignDonations: [],
@@ -79,7 +66,6 @@ const donationsSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // Fetch user donations
       .addCase(fetchUserDonations.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -92,8 +78,6 @@ const donationsSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
-      
-      // Fetch campaign donations
       .addCase(fetchCampaignDonations.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -106,44 +90,17 @@ const donationsSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
-      
-      // Create donation
-      .addCase(createDonation.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-        state.success = false;
-      })
-      .addCase(createDonation.fulfilled, (state, action) => {
-        state.loading = false;
-        state.userDonations.push(action.payload);
-        state.currentDonation = action.payload;
-        state.success = true;
-      })
-      .addCase(createDonation.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
-      })
-      
-      // Fetch donation by ID
-      .addCase(fetchDonationById.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
       .addCase(fetchDonationById.fulfilled, (state, action) => {
         state.loading = false;
         state.currentDonation = action.payload;
-      })
-      .addCase(fetchDonationById.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
       });
   },
 });
 
-export const { 
-  clearDonationError, 
-  clearDonationSuccess, 
-  clearCurrentDonation 
+export const {
+  clearDonationError,
+  clearDonationSuccess,
+  clearCurrentDonation,
 } = donationsSlice.actions;
 
 export default donationsSlice.reducer;

@@ -1,25 +1,23 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import axios from 'axios';
-import { ENDPOINTS } from '../../api/constants';
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import apiClient from "../../api/client";
+import { ENDPOINTS } from "../../api/constants";
 
 const API_URL = `${ENDPOINTS.LATEST_CAMPAIGNS}/`;
 
-// Async thunks
 export const fetchLatestCampaigns = createAsyncThunk(
-  'latestCampaigns/fetchLatestCampaigns',
+  "latestCampaigns/fetchLatestCampaigns",
   async (_, { rejectWithValue }) => {
     try {
-      const response = await axios.get(API_URL);
-      return response.data;
+      const response = await apiClient.get(API_URL);
+      return Array.isArray(response.data) ? response.data : response.data?.results || [];
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to fetch latest campaigns');
+      return rejectWithValue(error.response?.data || "Failed to fetch latest campaigns");
     }
   }
 );
 
-// Slice
 const latestCampaignsSlice = createSlice({
-  name: 'latestCampaigns',
+  name: "latestCampaigns",
   initialState: {
     latestCampaigns: [],
     loading: false,
@@ -32,7 +30,6 @@ const latestCampaignsSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // Fetch latest campaigns
       .addCase(fetchLatestCampaigns.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -49,5 +46,4 @@ const latestCampaignsSlice = createSlice({
 });
 
 export const { clearLatestCampaignsError } = latestCampaignsSlice.actions;
-
 export default latestCampaignsSlice.reducer;

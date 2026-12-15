@@ -1,75 +1,76 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import axios from 'axios';
-import { BASE_URL, ENDPOINTS } from '../../api/constants';
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import apiClient from "../../api/client";
+import { ENDPOINTS } from "../../api/constants";
 
 const API_URL = `${ENDPOINTS.RATINGS}/`;
+const unwrapList = (data) => (Array.isArray(data) ? data : data?.results || []);
 
-// Async thunks
 export const fetchCampaignRatings = createAsyncThunk(
-  'ratings/fetchCampaignRatings',
+  "ratings/fetchCampaignRatings",
   async (campaignId, { rejectWithValue }) => {
     try {
-      const response = await axios.get(API_URL, { 
-        params: { campaign: campaignId } 
+      const response = await apiClient.get(API_URL, {
+        params: { campaign: campaignId },
       });
-      return response.data;
+      return unwrapList(response.data);
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to fetch ratings');
+      return rejectWithValue(error.response?.data || "Failed to fetch ratings");
     }
   }
 );
 
 export const fetchUserRatings = createAsyncThunk(
-  'ratings/fetchUserRatings',
-  async (_, { rejectWithValue }) => {
+  "ratings/fetchUserRatings",
+  async (userId, { rejectWithValue }) => {
     try {
-      const response = await axios.get(API_URL);
-      return response.data;
+      const response = await apiClient.get(API_URL, {
+        params: userId ? { user: userId } : {},
+      });
+      return unwrapList(response.data);
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to fetch user ratings');
+      return rejectWithValue(error.response?.data || "Failed to fetch user ratings");
     }
   }
 );
 
 export const createRating = createAsyncThunk(
-  'ratings/createRating',
+  "ratings/createRating",
   async (ratingData, { rejectWithValue }) => {
     try {
-      const response = await axios.post(API_URL, ratingData);
+      const response = await apiClient.post(API_URL, ratingData);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to create rating');
+      return rejectWithValue(error.response?.data || "Failed to submit rating");
     }
   }
 );
 
 export const updateRating = createAsyncThunk(
-  'ratings/updateRating',
+  "ratings/updateRating",
   async ({ ratingId, ratingData }, { rejectWithValue }) => {
     try {
-      const response = await axios.patch(`${API_URL}${ratingId}/`, ratingData);
+      const response = await apiClient.patch(`${API_URL}${ratingId}/`, ratingData);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to update rating');
+      return rejectWithValue(error.response?.data || "Failed to update rating");
     }
   }
 );
 
 export const deleteRating = createAsyncThunk(
-  'ratings/deleteRating',
+  "ratings/deleteRating",
   async (ratingId, { rejectWithValue }) => {
     try {
-      await axios.delete(`${API_URL}${ratingId}/`);
+      await apiClient.delete(`${API_URL}${ratingId}/`);
       return ratingId;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to delete rating');
+      return rejectWithValue(error.response?.data || "Failed to delete rating");
     }
   }
 );
 
-// Slice
 const ratingsSlice = createSlice({
-  name: 'ratings',
+  name: "ratings",
   initialState: {
     campaignRatings: [],
     userRatings: [],
@@ -87,7 +88,6 @@ const ratingsSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // Fetch campaign ratings
       .addCase(fetchCampaignRatings.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -100,22 +100,10 @@ const ratingsSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
-      
-      // Fetch user ratings
-      .addCase(fetchUserRatings.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
       .addCase(fetchUserRatings.fulfilled, (state, action) => {
         state.loading = false;
         state.userRatings = action.payload;
       })
-      .addCase(fetchUserRatings.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
-      })
-      
-      // Create rating
       .addCase(createRating.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -123,64 +111,35 @@ const ratingsSlice = createSlice({
       })
       .addCase(createRating.fulfilled, (state, action) => {
         state.loading = false;
-        state.userRatings.push(action.payload);
-        // Update campaign ratings if we're viewing that campaign
-        const campaignId = action.payload.campaign;
-        if (state.campaignRatings.length > 0 && 
-            state.campaignRatings[0].campaign === campaignId) {
-          state.campaignRatings.push(action.payload);
-        }
+        const existsInCampaign = state.campaignRatings.some((r) => r.id === action.payload.id);
+        state.campaignRatings = existsInCampaign
+          ? state.campaignRatings.map((r) => (r.id === action.payload.id ? action.payload : r))
+          : [action.payload, ...state.campaignRatings];
+        const existsInUser = state.userRatings.some((r) => r.id === action.payload.id);
+        state.userRatings = existsInUser
+          ? state.userRatings.map((r) => (r.id === action.payload.id ? action.payload : r))
+          : [action.payload, ...state.userRatings];
         state.success = true;
       })
       .addCase(createRating.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       })
-      
-      // Update rating
-      .addCase(updateRating.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-        state.success = false;
-      })
       .addCase(updateRating.fulfilled, (state, action) => {
         state.loading = false;
-        // Update in user ratings
-        state.userRatings = state.userRatings.map(rating => 
-          rating.id === action.payload.id ? action.payload : rating
+        state.userRatings = state.userRatings.map((r) =>
+          r.id === action.payload.id ? action.payload : r
         );
-        // Update in campaign ratings if applicable
-        state.campaignRatings = state.campaignRatings.map(rating => 
-          rating.id === action.payload.id ? action.payload : rating
+        state.campaignRatings = state.campaignRatings.map((r) =>
+          r.id === action.payload.id ? action.payload : r
         );
         state.success = true;
-      })
-      .addCase(updateRating.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
-      })
-      
-      // Delete rating
-      .addCase(deleteRating.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-        state.success = false;
       })
       .addCase(deleteRating.fulfilled, (state, action) => {
         state.loading = false;
-        // Remove from user ratings
-        state.userRatings = state.userRatings.filter(
-          rating => rating.id !== action.payload
-        );
-        // Remove from campaign ratings if applicable
-        state.campaignRatings = state.campaignRatings.filter(
-          rating => rating.id !== action.payload
-        );
+        state.userRatings = state.userRatings.filter((r) => r.id !== action.payload);
+        state.campaignRatings = state.campaignRatings.filter((r) => r.id !== action.payload);
         state.success = true;
-      })
-      .addCase(deleteRating.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
       });
   },
 });

@@ -1,109 +1,132 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import axios from 'axios';
-import { BASE_URL, ENDPOINTS } from '../../api/constants';
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import apiClient from "../../api/client";
+import { ENDPOINTS } from "../../api/constants";
 
 const API_URL = `${ENDPOINTS.CAMPAIGNS}/`;
 
-// Async thunks
 export const fetchCampaigns = createAsyncThunk(
-  'campaigns/fetchCampaigns',
+  "campaigns/fetchCampaigns",
   async (filters = {}, { rejectWithValue }) => {
     try {
-      const response = await axios.get(API_URL, { params: filters });
+      const response = await apiClient.get(API_URL, { params: filters });
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to fetch campaigns');
+      return rejectWithValue(error.response?.data || "Failed to fetch campaigns");
     }
   }
 );
 
 export const fetchCampaignById = createAsyncThunk(
-  'campaigns/fetchCampaignById',
+  "campaigns/fetchCampaignById",
   async (campaignId, { rejectWithValue }) => {
     try {
-      const response = await axios.get(`${API_URL}${campaignId}/`);
+      const response = await apiClient.get(`${API_URL}${campaignId}/`);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to fetch campaign');
+      return rejectWithValue(error.response?.data || "Failed to fetch campaign");
     }
   }
 );
 
 export const createCampaign = createAsyncThunk(
-  'campaigns/createCampaign',
+  "campaigns/createCampaign",
   async (campaignData, { rejectWithValue }) => {
     try {
-      const response = await axios.post(API_URL, campaignData);
+      const response = await apiClient.post(API_URL, campaignData);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to create campaign');
+      return rejectWithValue(error.response?.data || "Failed to create campaign");
     }
   }
 );
 
 export const updateCampaign = createAsyncThunk(
-  'campaigns/updateCampaign',
+  "campaigns/updateCampaign",
   async ({ campaignId, campaignData }, { rejectWithValue }) => {
     try {
-      const response = await axios.patch(`${API_URL}${campaignId}/`, campaignData);
+      const response = await apiClient.patch(`${API_URL}${campaignId}/`, campaignData);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to update campaign');
+      return rejectWithValue(error.response?.data || "Failed to update campaign");
     }
   }
 );
 
 export const donateToCampaign = createAsyncThunk(
-  'campaigns/donateToCampaign',
+  "campaigns/donateToCampaign",
   async ({ campaignId, amount }, { rejectWithValue }) => {
     try {
-      const response = await axios.post(`${API_URL}${campaignId}/donate/`, { amount });
+      const response = await apiClient.post(`${API_URL}${campaignId}/donate/`, { amount });
+      return { campaignId: Number(campaignId), ...response.data };
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to process donation");
+    }
+  }
+);
+
+export const cancelCampaign = createAsyncThunk(
+  "campaigns/cancelCampaign",
+  async (campaignId, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.post(`${API_URL}${campaignId}/cancel/`);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to process donation');
+      return rejectWithValue(error.response?.data || "Failed to cancel campaign");
+    }
+  }
+);
+
+export const fetchCampaignDonors = createAsyncThunk(
+  "campaigns/fetchCampaignDonors",
+  async (campaignId, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.get(`${API_URL}${campaignId}/donors/`);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to fetch donors");
     }
   }
 );
 
 export const deleteCampaign = createAsyncThunk(
-  'campaigns/deleteCampaign',
+  "campaigns/deleteCampaign",
   async (campaignId, { rejectWithValue }) => {
     try {
-      await axios.delete(`${API_URL}${campaignId}/`);
-      return campaignId;
+      await apiClient.delete(`${API_URL}${campaignId}/`);
+      return Number(campaignId);
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to delete campaign');
+      return rejectWithValue(error.response?.data || "Failed to delete campaign");
     }
   }
 );
 
 export const uploadCampaignImage = createAsyncThunk(
-  'campaigns/uploadCampaignImage',
+  "campaigns/uploadCampaignImage",
   async ({ campaignId, imageData }, { rejectWithValue }) => {
     try {
       const formData = new FormData();
-      formData.append('image', imageData);
-      formData.append('campaign', campaignId);
-      
-      const response = await axios.post(`${ENDPOINTS.CAMPAIGN_IMAGES}/`, formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
+      formData.append("image", imageData);
+      formData.append("campaign", campaignId);
+
+      const response = await apiClient.post(`${ENDPOINTS.CAMPAIGN_IMAGES}/`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
       });
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || 'Failed to upload image');
+      return rejectWithValue(error.response?.data || "Failed to upload image");
     }
   }
 );
 
-// Slice
 const campaignsSlice = createSlice({
-  name: 'campaigns',
+  name: "campaigns",
   initialState: {
     campaigns: [],
+    pagination: { count: 0, next: null, previous: null },
     currentCampaign: null,
+    donors: [],
     loading: false,
+    donating: false,
     error: null,
     success: false,
   },
@@ -116,25 +139,34 @@ const campaignsSlice = createSlice({
     },
     clearCurrentCampaign: (state) => {
       state.currentCampaign = null;
+      state.donors = [];
     },
   },
   extraReducers: (builder) => {
     builder
-      // Fetch campaigns
       .addCase(fetchCampaigns.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
       .addCase(fetchCampaigns.fulfilled, (state, action) => {
         state.loading = false;
-        state.campaigns = action.payload;
+        if (Array.isArray(action.payload)) {
+          state.campaigns = action.payload;
+          state.pagination = { count: action.payload.length, next: null, previous: null };
+        } else {
+          state.campaigns = action.payload?.results || [];
+          state.pagination = {
+            count: action.payload?.count ?? state.campaigns.length,
+            next: action.payload?.next ?? null,
+            previous: action.payload?.previous ?? null,
+          };
+        }
       })
       .addCase(fetchCampaigns.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       })
-      
-      // Fetch campaign by ID
+
       .addCase(fetchCampaignById.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -147,8 +179,7 @@ const campaignsSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
-      
-      // Create campaign
+
       .addCase(createCampaign.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -156,20 +187,15 @@ const campaignsSlice = createSlice({
       })
       .addCase(createCampaign.fulfilled, (state, action) => {
         state.loading = false;
-        // Ensure proper category assignment
-        if (action.payload.category) {
-          state.campaigns = [action.payload, ...state.campaigns];
-        }
+        state.campaigns = [action.payload, ...state.campaigns];
         state.currentCampaign = action.payload;
         state.success = true;
-        state.error = null;
       })
       .addCase(createCampaign.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       })
-      
-      // Update campaign
+
       .addCase(updateCampaign.pending, (state) => {
         state.loading = true;
         state.error = null;
@@ -177,8 +203,8 @@ const campaignsSlice = createSlice({
       })
       .addCase(updateCampaign.fulfilled, (state, action) => {
         state.loading = false;
-        state.campaigns = state.campaigns.map(campaign => 
-          campaign.id === action.payload.id ? action.payload : campaign
+        state.campaigns = state.campaigns.map((c) =>
+          c.id === action.payload.id ? action.payload : c
         );
         state.currentCampaign = action.payload;
         state.success = true;
@@ -188,18 +214,60 @@ const campaignsSlice = createSlice({
         state.error = action.payload;
       })
 
-      
-      
-      // Delete campaign
+      .addCase(donateToCampaign.pending, (state) => {
+        state.donating = true;
+        state.error = null;
+      })
+      .addCase(donateToCampaign.fulfilled, (state, action) => {
+        state.donating = false;
+        if (state.currentCampaign && state.currentCampaign.id === action.payload.campaignId) {
+          state.currentCampaign.raised_amount = action.payload.raised_amount;
+          if (action.payload.campaign_status) {
+            state.currentCampaign.status = action.payload.campaign_status;
+          }
+        }
+        state.campaigns = state.campaigns.map((c) =>
+          c.id === action.payload.campaignId
+            ? {
+                ...c,
+                raised_amount: action.payload.raised_amount,
+                status: action.payload.campaign_status || c.status,
+              }
+            : c
+        );
+      })
+      .addCase(donateToCampaign.rejected, (state, action) => {
+        state.donating = false;
+        state.error = action.payload;
+      })
+
+      .addCase(cancelCampaign.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(cancelCampaign.fulfilled, (state, action) => {
+        state.loading = false;
+        state.currentCampaign = action.payload;
+        state.campaigns = state.campaigns.map((c) =>
+          c.id === action.payload.id ? action.payload : c
+        );
+      })
+      .addCase(cancelCampaign.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+
+      .addCase(fetchCampaignDonors.fulfilled, (state, action) => {
+        state.donors = Array.isArray(action.payload) ? action.payload : [];
+      })
+
       .addCase(deleteCampaign.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
       .addCase(deleteCampaign.fulfilled, (state, action) => {
         state.loading = false;
-        state.campaigns = state.campaigns.filter(
-          campaign => campaign.id !== action.payload
-        );
+        state.campaigns = state.campaigns.filter((c) => c.id !== action.payload);
         if (state.currentCampaign && state.currentCampaign.id === action.payload) {
           state.currentCampaign = null;
         }
@@ -209,20 +277,15 @@ const campaignsSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
       })
-      
-      // Upload campaign image
+
       .addCase(uploadCampaignImage.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
       .addCase(uploadCampaignImage.fulfilled, (state, action) => {
         state.loading = false;
-        // If we have the current campaign loaded, update its images
         if (state.currentCampaign && state.currentCampaign.id === action.payload.campaign) {
-          if (!state.currentCampaign.images) {
-            state.currentCampaign.images = [];
-          }
-          state.currentCampaign.images.push(action.payload);
+          state.currentCampaign.images = [...(state.currentCampaign.images || []), action.payload];
         }
         state.success = true;
       })
@@ -233,10 +296,10 @@ const campaignsSlice = createSlice({
   },
 });
 
-export const { 
-  clearCampaignError, 
-  clearCampaignSuccess, 
-  clearCurrentCampaign 
+export const {
+  clearCampaignError,
+  clearCampaignSuccess,
+  clearCurrentCampaign,
 } = campaignsSlice.actions;
 
 export default campaignsSlice.reducer;

@@ -1,17 +1,20 @@
 // API constants
-export const BASE_URL = import.meta.env.VITE_API_BASE_URL?? console.error("VITE_API_BASE_URL is not defined in environment variables");
+export const BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
+).replace(/\/+$/, "");
 
 // Endpoints
 export const ENDPOINTS = {
   USERS: `${BASE_URL}/users`,
   PROFILES: `${BASE_URL}/users/profiles`,
+  MY_PROFILE: `${BASE_URL}/users/profiles/me/`,
   AUTH: {
     TOKEN: `${BASE_URL}/auth/jwt/create/`,
     REFRESH: `${BASE_URL}/auth/jwt/refresh/`,
     VERIFY: `${BASE_URL}/auth/jwt/verify/`,
     USERS: `${BASE_URL}/auth/users/`,
     ME: `${BASE_URL}/auth/users/me/`,
-    ACTIVATION: `${BASE_URL}/auth/users/activation/`, // Confirm this matches your Django/Djoser endpoint
+    ACTIVATION: `${BASE_URL}/auth/users/activation/`,
     RESET_PASSWORD: `${BASE_URL}/auth/users/reset_password/`,
     RESET_PASSWORD_CONFIRM: `${BASE_URL}/auth/users/reset_password_confirm/`,
   },
@@ -25,7 +28,7 @@ export const ENDPOINTS = {
   CAMPAIGN_IMAGES: `${BASE_URL}/campaign-images`,
   LATEST_CAMPAIGNS: `${BASE_URL}/latest-campaigns`,
 
-  // Add this for frontend URLs
+  // Frontend URLs
   FRONTEND: {
     ACTIVATION: "/activate",
     USER_ACTIVATION: "/users/activate",

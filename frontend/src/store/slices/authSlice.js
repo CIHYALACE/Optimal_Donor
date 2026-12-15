@@ -1,47 +1,37 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import axios from "axios";
-import { BASE_URL, ENDPOINTS } from "../../api/constants";
+import apiClient from "../../api/client";
+import { ENDPOINTS } from "../../api/constants";
 
-// Load user (if token exists)
+// Hydrate authenticated user on app load
 export const loadUser = createAsyncThunk(
   "auth/loadUser",
-  async (_, thunkAPI) => {
+  async (_, { rejectWithValue }) => {
     try {
-      const token = sessionStorage.getItem("token");
-      if (!token) return thunkAPI.rejectWithValue("No token found");
-
-      const response = await axios.get(`${BASE_URL}/users/me/`, {
-        headers: { Authorization: `Token ${token}` },
-      });
-
-      return response.data; // User data
+      const token = sessionStorage.getItem("accessToken");
+      if (!token) return rejectWithValue("No token found");
+      const response = await apiClient.get(ENDPOINTS.AUTH.ME);
+      return response.data;
     } catch (error) {
-      return thunkAPI.rejectWithValue(error.response.data);
+      return rejectWithValue(error.response?.data || "Session expired");
     }
   }
 );
 
-// Async thunks
 export const loginUser = createAsyncThunk(
   "auth/loginUser",
   async (credentials, { rejectWithValue }) => {
     try {
-      const response = await axios.post(ENDPOINTS.AUTH.TOKEN, credentials);
-      // Store tokens in local storage
+      const response = await apiClient.post(ENDPOINTS.AUTH.TOKEN, credentials);
       sessionStorage.setItem("accessToken", response.data.access);
       sessionStorage.setItem("refreshToken", response.data.refresh);
 
-      // Set default authorization header for all future requests
-      axios.defaults.headers.common[
-        "Authorization"
-      ] = `Bearer ${response.data.access}`;
-
-      // Fetch user data
-      const userResponse = await axios.get(ENDPOINTS.AUTH.ME);
+      const userResponse = await apiClient.get(ENDPOINTS.AUTH.ME, {
+        headers: { Authorization: `Bearer ${response.data.access}` },
+      });
       return { tokens: response.data, user: userResponse.data };
     } catch (error) {
       return rejectWithValue(
-        error.response ? error.response.data : "Login failed"
+        error.response?.data || "Login failed"
       );
     }
   }
@@ -51,11 +41,11 @@ export const registerUser = createAsyncThunk(
   "auth/registerUser",
   async (userData, { rejectWithValue }) => {
     try {
-      const response = await axios.post(ENDPOINTS.AUTH.USERS, userData);
+      const response = await apiClient.post(ENDPOINTS.AUTH.USERS, userData);
       return response.data;
     } catch (error) {
       return rejectWithValue(
-        error.response ? error.response.data : "Registration failed"
+        error.response?.data || "Registration failed"
       );
     }
   }
@@ -63,79 +53,60 @@ export const registerUser = createAsyncThunk(
 
 export const logoutUser = createAsyncThunk(
   "auth/logoutUser",
-  async (_, { rejectWithValue }) => {
-    try {
-      // Clear tokens from local storage
-      sessionStorage.removeItem("accessToken");
-      sessionStorage.removeItem("refreshToken");
-
-      // Remove authorization header
-      delete axios.defaults.headers.common["Authorization"];
-
-      return null;
-    } catch (error) {
-      return rejectWithValue("Logout failed");
-    }
+  async () => {
+    sessionStorage.removeItem("accessToken");
+    sessionStorage.removeItem("refreshToken");
+    return null;
   }
 );
 
 export const refreshToken = createAsyncThunk(
   "auth/refreshToken",
   async (_, { rejectWithValue }) => {
-    const refreshToken = sessionStorage.getItem("refreshToken");
-    if (!refreshToken) {
+    const storedRefresh = sessionStorage.getItem("refreshToken");
+    if (!storedRefresh) {
       return rejectWithValue("No refresh token available");
     }
 
     try {
-      const response = await axios.post(ENDPOINTS.AUTH.REFRESH, {
-        refresh: refreshToken,
+      const response = await apiClient.post(ENDPOINTS.AUTH.REFRESH, {
+        refresh: storedRefresh,
       });
       sessionStorage.setItem("accessToken", response.data.access);
-
-      // Update authorization header
-      axios.defaults.headers.common[
-        "Authorization"
-      ] = `Bearer ${response.data.access}`;
-
+      if (response.data.refresh) {
+        sessionStorage.setItem("refreshToken", response.data.refresh);
+      }
       return response.data;
     } catch (error) {
-      // If refresh token is invalid, log the user out
       sessionStorage.removeItem("accessToken");
       sessionStorage.removeItem("refreshToken");
-      delete axios.defaults.headers.common["Authorization"];
-
       return rejectWithValue(
-        error.response ? error.response.data : "Token refresh failed"
+        error.response?.data || "Token refresh failed"
       );
     }
   }
 );
 
-// Account activation
 export const activateAccount = createAsyncThunk(
   "auth/activateAccount",
   async (activationData, { rejectWithValue }) => {
     try {
-      // Make sure we're sending exactly the format Djoser expects
-      const response = await axios.post(ENDPOINTS.AUTH.ACTIVATION, {
+      await apiClient.post(ENDPOINTS.AUTH.ACTIVATION, {
         uid: activationData.uid,
         token: activationData.token,
       });
       return { success: true };
     } catch (error) {
-      console.error("Activation error:", error.response?.data || error.message);
       return rejectWithValue(error.response?.data || "Activation failed");
     }
   }
 );
 
-// Request password reset
 export const resetPassword = createAsyncThunk(
   "auth/resetPassword",
   async (email, { rejectWithValue }) => {
     try {
-      await axios.post(ENDPOINTS.AUTH.RESET_PASSWORD, { email });
+      await apiClient.post(ENDPOINTS.AUTH.RESET_PASSWORD, { email });
       return { success: true };
     } catch (error) {
       return rejectWithValue(
@@ -145,12 +116,11 @@ export const resetPassword = createAsyncThunk(
   }
 );
 
-// Confirm password reset
 export const resetPasswordConfirm = createAsyncThunk(
   "auth/resetPasswordConfirm",
   async (resetData, { rejectWithValue }) => {
     try {
-      await axios.post(ENDPOINTS.AUTH.RESET_PASSWORD_CONFIRM, resetData);
+      await apiClient.post(ENDPOINTS.AUTH.RESET_PASSWORD_CONFIRM, resetData);
       return { success: true };
     } catch (error) {
       return rejectWithValue(
@@ -160,21 +130,14 @@ export const resetPasswordConfirm = createAsyncThunk(
   }
 );
 
-// Initialize auth state
 const initialState = {
   user: null,
   isAuthenticated: !!sessionStorage.getItem("accessToken"),
   loading: false,
   error: null,
+  success: null,
 };
 
-// Setup axios with stored token if it exists
-const token = sessionStorage.getItem("accessToken");
-if (token) {
-  axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-}
-
-// Slice
 const authSlice = createSlice({
   name: "auth",
   initialState,
@@ -187,9 +150,29 @@ const authSlice = createSlice({
       state.success = null;
       state.error = null;
     },
+    forceLogout: (state) => {
+      state.isAuthenticated = false;
+      state.user = null;
+      state.loading = false;
+    },
   },
   extraReducers: (builder) => {
     builder
+      // Load user
+      .addCase(loadUser.pending, (state) => {
+        state.loading = true;
+      })
+      .addCase(loadUser.fulfilled, (state, action) => {
+        state.loading = false;
+        state.isAuthenticated = true;
+        state.user = action.payload;
+      })
+      .addCase(loadUser.rejected, (state) => {
+        state.loading = false;
+        state.isAuthenticated = false;
+        state.user = null;
+      })
+
       // Login
       .addCase(loginUser.pending, (state) => {
         state.loading = true;
@@ -212,8 +195,6 @@ const authSlice = createSlice({
       })
       .addCase(registerUser.fulfilled, (state) => {
         state.loading = false;
-        // We don't log the user in automatically after registration
-        // They need to log in separately
       })
       .addCase(registerUser.rejected, (state, action) => {
         state.loading = false;
@@ -224,6 +205,8 @@ const authSlice = createSlice({
       .addCase(logoutUser.fulfilled, (state) => {
         state.isAuthenticated = false;
         state.user = null;
+        state.error = null;
+        state.success = null;
       })
 
       // Refresh token
@@ -282,5 +265,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearError, clearAuthState } = authSlice.actions;
+export const { clearError, clearAuthState, forceLogout } = authSlice.actions;
 export default authSlice.reducer;
