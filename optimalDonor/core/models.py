@@ -1,8 +1,10 @@
+from decimal import Decimal
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Avg
 from django.utils import timezone
 from users.models import CustomUser
-from django.db.models import Avg
-from django.core.validators import MinValueValidator, MaxValueValidator
+
 
 class Category(models.Model):
     name = models.CharField(max_length=255, unique=True)
@@ -10,28 +12,39 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
+
 class Tag(models.Model):
     name = models.CharField(max_length=50, unique=True)
 
     def __str__(self):
         return self.name
-    
+
+
 class Campaign(models.Model):
     active = 'active'
     completed = 'completed'
     failed = 'failed'
 
     STATUS_CHOICES = [
-    (active, 'Active'),
-    (completed, 'Completed'),
-    (failed, 'Failed'),
+        (active, 'Active'),
+        (completed, 'Completed'),
+        (failed, 'Failed'),
     ]
 
     title = models.CharField(max_length=255)
     description = models.TextField()
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, related_name="campaigns")
-    goal_amount = models.DecimalField(max_digits=10, decimal_places=2)
-    raised_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+    goal_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
+    raised_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+    )
     start_time = models.DateTimeField(default=timezone.now)
     end_date = models.DateTimeField()
     owner = models.ForeignKey('users.CustomUser', on_delete=models.CASCADE, related_name='campaigns')
@@ -40,19 +53,33 @@ class Campaign(models.Model):
     is_featured = models.BooleanField(default=False)
     tags = models.ManyToManyField(Tag, related_name="campaigns", blank=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=['is_published', '-start_time'], name='camp_pub_start_idx'),
+            models.Index(fields=['status'], name='camp_status_idx'),
+            models.Index(fields=['is_featured'], name='camp_featured_idx'),
+            models.Index(fields=['end_date'], name='camp_end_date_idx'),
+        ]
+
     def __str__(self):
         return self.title
+
     def get_donors(self):
         return CustomUser.objects.filter(donations__campaign=self).distinct()
 
     def cancel_project(self):
-        if self.raised_amount < (0.25 * self.goal_amount):
+        if self.raised_amount < (Decimal('0.25') * self.goal_amount):
             self.status = self.failed
-        self.save()
+            self.save(update_fields=['status'])
+            return True
+        return False
 
     def average_rating(self):
-        return self.ratings.aggregate(Avg('value'))['value__avg'] or 0
-    
+        if hasattr(self, 'avg_rating') and self.avg_rating is not None:
+            return float(self.avg_rating)
+        return float(self.ratings.aggregate(Avg('value'))['value__avg'] or 0)
+
+
 class CampaignImage(models.Model):
     campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name='images')
     image = models.ImageField(upload_to='campaign_images/')
@@ -60,22 +87,41 @@ class CampaignImage(models.Model):
     def __str__(self):
         return f"Image for {self.campaign.title}"
 
+
 class Donation(models.Model):
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='donations')
     campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name='donations')
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
     created_at = models.DateTimeField(auto_now_add=True, null=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=['campaign', '-created_at'], name='don_camp_created_idx'),
+            models.Index(fields=['user', '-created_at'], name='don_user_created_idx'),
+        ]
+
     def __str__(self):
-        return f"{self.user.username} donated {self.amount} to {self.campaign.title}"
+        return f"{self.user.name} donated {self.amount} to {self.campaign.title}"
+
 
 class Rating(models.Model):
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='ratings')
     campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name='ratings')
     value = models.IntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
     created_at = models.DateTimeField(auto_now_add=True, null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'campaign'], name='unique_user_campaign_rating'),
+        ]
+
     def __str__(self):
-        return f"{self.user.username} rated {self.campaign.title} {self.value}/5"
+        return f"{self.user.name} rated {self.campaign.title} {self.value}/5"
+
 
 class Comment(models.Model):
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='comments')
@@ -83,15 +129,21 @@ class Comment(models.Model):
     text = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True, null=True)
 
+    class Meta:
+        indexes = [
+            models.Index(fields=['campaign', '-created_at'], name='comm_camp_created_idx'),
+        ]
+
     def __str__(self):
-        return f"Comment by {self.user.username} on {self.campaign.title}"
+        return f"Comment by {self.user.name} on {self.campaign.title}"
+
 
 class Report(models.Model):
-    project = 'project'
-    comment = 'comment'
+    PROJECT = 'project'
+    COMMENT = 'comment'
     REPORT_CHOICES = [
-    (project, 'Project'),
-    (comment, 'Comment'),
+        (PROJECT, 'Project'),
+        (COMMENT, 'Comment'),
     ]
 
     reporter = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='reports')
@@ -99,10 +151,11 @@ class Report(models.Model):
     project = models.ForeignKey(Campaign, on_delete=models.CASCADE, null=True, blank=True, related_name='reports')
     comment = models.ForeignKey(Comment, on_delete=models.CASCADE, null=True, blank=True, related_name='reports')
     reason = models.TextField()
-    created_at = models.DateTimeField(auto_now_add=True,null=True)
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
 
     def __str__(self):
         if self.project:
             return f"Report on Project: {self.project.title}"
-        elif self.comment:
+        if self.comment:
             return f"Report on Comment ID: {self.comment.id}"
+        return f"Report #{self.id}"

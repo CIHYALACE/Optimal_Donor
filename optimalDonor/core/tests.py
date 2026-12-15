@@ -3,6 +3,8 @@ from django.utils import timezone
 from django.core.exceptions import ValidationError
 from decimal import Decimal
 from datetime import timedelta
+from rest_framework import status
+from rest_framework.test import APITestCase
 from users.models import CustomUser
 from .models import Category, Tag, Campaign, CampaignImage, Donation, Rating, Comment, Report
 
@@ -84,7 +86,7 @@ class DonationTests(TestCase):
             campaign=self.campaign,
             amount=Decimal("100.00")
         )
-        self.assertEqual(str(donation), f"{self.user.username} donated 100.00 to Test Campaign")
+        self.assertEqual(str(donation), f"{self.user.name} donated 100.00 to Test Campaign")
 
 class RatingTests(TestCase):
     def setUp(self):
@@ -135,7 +137,7 @@ class CommentTests(TestCase):
             campaign=self.campaign,
             text="Test comment"
         )
-        self.assertEqual(str(comment), f"Comment by {self.user.username} on Test Campaign")
+        self.assertEqual(str(comment), f"Comment by {self.user.name} on Test Campaign")
 
 class ReportTests(TestCase):
     def setUp(self):
@@ -176,3 +178,150 @@ class ReportTests(TestCase):
             reason="Inappropriate comment"
         )
         self.assertEqual(str(report), f"Report on Comment ID: {comment.id}")
+
+
+class CoreAPITests(APITestCase):
+    def setUp(self):
+        self.owner = CustomUser.objects.create_user(
+            email="owner@example.com",
+            name="Owner User",
+            password="StrongPassword123!",
+            is_active=True,
+        )
+        self.other = CustomUser.objects.create_user(
+            email="other@example.com",
+            name="Other User",
+            password="StrongPassword123!",
+            is_active=True,
+        )
+        self.category = Category.objects.create(name="Medical")
+        self.tag1 = Tag.objects.create(name="urgent")
+        self.tag2 = Tag.objects.create(name="urgent-care")
+        self.campaign = Campaign.objects.create(
+            title="Help Clinic",
+            description="Support local clinic",
+            category=self.category,
+            goal_amount=Decimal("1000.00"),
+            end_date=timezone.now() + timedelta(days=10),
+            owner=self.owner,
+        )
+        self.campaign.tags.add(self.tag1, self.tag2)
+
+    def test_anonymous_access_safety(self):
+        self.assertEqual(self.client.get("/campaigns/").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/latest-campaigns/").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/ratings/").status_code, status.HTTP_200_OK)
+        # Private endpoints must reject anonymous users cleanly (401), never 500
+        self.assertEqual(self.client.get("/donations/").status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.client.get("/reports/").status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_campaign_search_distinct_and_filters(self):
+        res = self.client.get("/campaigns/?search=urgent")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["count"], 1)
+
+        res_cat = self.client.get(f"/campaigns/?category={self.category.id}")
+        self.assertEqual(res_cat.data["count"], 1)
+
+    def test_campaign_owner_only_update_and_readonly_featured(self):
+        self.client.force_authenticate(user=self.other)
+        res = self.client.patch(f"/campaigns/{self.campaign.id}/", {"title": "Hijacked"})
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.owner)
+        res_owner = self.client.patch(
+            f"/campaigns/{self.campaign.id}/",
+            {"title": "Updated Clinic", "is_featured": True},
+        )
+        self.assertEqual(res_owner.status_code, status.HTTP_200_OK)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.title, "Updated Clinic")
+        self.assertFalse(self.campaign.is_featured)
+
+    def test_donation_flow_validation_and_auto_complete(self):
+        self.client.force_authenticate(user=self.other)
+        bad = self.client.post(f"/campaigns/{self.campaign.id}/donate/", {"amount": "-50"})
+        self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_nan = self.client.post(f"/campaigns/{self.campaign.id}/donate/", {"amount": "NaN"})
+        self.assertEqual(bad_nan.status_code, status.HTTP_400_BAD_REQUEST)
+
+        ok = self.client.post(f"/campaigns/{self.campaign.id}/donate/", {"amount": "1000.00"})
+        self.assertEqual(ok.status_code, status.HTTP_201_CREATED)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.raised_amount, Decimal("1000.00"))
+        self.assertEqual(self.campaign.status, Campaign.completed)
+
+        # Cannot donate to completed campaign
+        after = self.client.post(f"/campaigns/{self.campaign.id}/donate/", {"amount": "10"})
+        self.assertEqual(after.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_cancel_campaign_permissions_and_threshold(self):
+        self.client.force_authenticate(user=self.other)
+        res_other = self.client.post(f"/campaigns/{self.campaign.id}/cancel/")
+        self.assertEqual(res_other.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Raise >= 25% -> cancel rejected
+        self.campaign.raised_amount = Decimal("300.00")
+        self.campaign.save()
+        self.client.force_authenticate(user=self.owner)
+        res_over = self.client.post(f"/campaigns/{self.campaign.id}/cancel/")
+        self.assertEqual(res_over.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Under 25% -> cancel succeeds
+        self.campaign.raised_amount = Decimal("100.00")
+        self.campaign.save()
+        res_ok = self.client.post(f"/campaigns/{self.campaign.id}/cancel/")
+        self.assertEqual(res_ok.status_code, status.HTTP_200_OK)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.status, Campaign.failed)
+
+    def test_comments_ratings_donors_and_reports(self):
+        self.client.force_authenticate(user=self.other)
+
+        # Comment create & owner-only delete
+        c_res = self.client.post(
+            "/comments/",
+            {"campaign_id": self.campaign.id, "text": "Great cause!"},
+        )
+        self.assertEqual(c_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(c_res.data["user"], "Other User")
+        comment_id = c_res.data["id"]
+
+        self.client.force_authenticate(user=self.owner)
+        self.assertEqual(
+            self.client.delete(f"/comments/{comment_id}/").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Rating upsert (unique per user + campaign)
+        self.client.force_authenticate(user=self.other)
+        r1 = self.client.post("/ratings/", {"campaign_id": self.campaign.id, "value": 4})
+        self.assertEqual(r1.status_code, status.HTTP_201_CREATED)
+        r2 = self.client.post("/ratings/", {"campaign_id": self.campaign.id, "value": 5})
+        self.assertEqual(r2.status_code, status.HTTP_200_OK)
+        self.assertEqual(Rating.objects.filter(user=self.other, campaign=self.campaign).count(), 1)
+
+        avg = self.client.get(f"/campaigns/{self.campaign.id}/average-rating/")
+        self.assertEqual(avg.status_code, status.HTTP_200_OK)
+        self.assertEqual(avg.data["average_rating"], 5.0)
+
+        # Report via campaign shortcut endpoint
+        rep = self.client.post(
+            f"/reports/campaign/{self.campaign.id}/",
+            {"reason": "Spam listing"},
+        )
+        self.assertEqual(rep.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(rep.data["project"], self.campaign.id)
+
+        # Donors endpoint
+        self.client.post(f"/campaigns/{self.campaign.id}/donate/", {"amount": "25.00"})
+        donors = self.client.get(f"/campaigns/{self.campaign.id}/donors/")
+        self.assertEqual(donors.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(donors.data), 1)
+        self.assertEqual(donors.data[0]["name"], "Other User")
+
+    def test_api_docs_available(self):
+        self.assertEqual(self.client.get("/api/schema/").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/api/docs/").status_code, status.HTTP_200_OK)
+

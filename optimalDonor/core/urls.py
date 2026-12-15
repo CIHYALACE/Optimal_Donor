@@ -1,6 +1,18 @@
+from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from django.urls import path, include
-from .views import *
+
+from .views import (
+    CampaignImageViewSet,
+    CampaignViewSet,
+    CategoryViewSet,
+    CommentViewSet,
+    DonateToCampaignView,
+    DonationViewSet,
+    LatestCampaignsView,
+    RatingViewSet,
+    ReportViewSet,
+    TagViewSet,
+)
 
 router = DefaultRouter()
 router.register(r'campaigns', CampaignViewSet, basename='campaign')
@@ -22,6 +34,10 @@ urlpatterns = [
     path('campaigns/<int:campaign_id>/average-rating/', CampaignViewSet.as_view({'get': 'average_rating'}), name='average-rating'),
     path('campaigns/<int:campaign_id>/tags/', CampaignViewSet.as_view({'post': 'add_tags'}), name='add-tags'),
     path('campaigns/<int:campaign_id>/tags/<int:tag_id>/', CampaignViewSet.as_view({'delete': 'remove_tag'}), name='remove-tag'),
-    path('campaigns/<int:campaign_id>/images/<int:image_id>/', CampaignViewSet.as_view({'get': 'get_image', 'put': 'update_image', 'delete': 'remove_image'}), name='image-detail'),
+    path(
+        'campaigns/<int:campaign_id>/images/<int:image_id>/',
+        CampaignViewSet.as_view({'get': 'get_image', 'put': 'update_image', 'delete': 'remove_image'}),
+        name='image-detail',
+    ),
     path('campaigns/<int:campaign_id>/donate/', DonateToCampaignView.as_view(), name='donate-to-campaign'),
 ]
