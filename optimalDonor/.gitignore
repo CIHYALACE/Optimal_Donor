@@ -4,3 +4,4 @@ __pycache__/
 virtenv/
 .env
 virtenvoptimal/
+db.sqlite3
