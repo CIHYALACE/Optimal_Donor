@@ -9,36 +9,34 @@ export default function CampaignSliderCard({
   imgSrc,
   totalAmount,
   currentAmount,
+  category,
 }) {
+  const raised = Number(currentAmount || 0);
+  const goal = Number(totalAmount || 0);
+  const pct = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
+
   return (
-    <Link
-      to={`/campaigns/${id}`}
-      className="card bg-inherit border-0 flex-md-nowrap text-white text-decoration-none m-md-0 mb-3 col-12 col-md-4 hover-lift"
-    >
-      <img
-        src={getMediaUrl(imgSrc)}
-        className="card-img"
-        alt={title}
-        style={{ height: "320px", objectFit: "cover" }}
-      />
-      <div
-        className="card-img-overlay d-flex flex-column justify-content-end align-items-start"
-        style={{
-          background: "linear-gradient(to top, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.15) 60%, transparent 100%)",
-        }}
-      >
-        <h5 className="card-title fw-bold">{title}</h5>
-        <p className="d-none d-md-block card-text small">
-          {text && text.length > 100 ? `${text.slice(0, 100)}...` : text}
-        </p>
-        <div className="w-75 mb-1">
-          <ProgressBar currentAmount={currentAmount} totalAmount={totalAmount} />
+    <Link to={`/campaigns/${id}`} className="od-slider-card">
+      <img src={getMediaUrl(imgSrc)} alt={title} />
+      <div className="od-slider-card-overlay">
+        <div className="d-flex justify-content-between align-items-center">
+          {category ? (
+            <span className="od-glass-pill-light text-capitalize">{category}</span>
+          ) : (
+            <span />
+          )}
+          <span className="od-glass-pill">{pct}% funded</span>
         </div>
-        <p className="card-text mb-0">
-          <small>
-            ${Number(currentAmount || 0).toLocaleString()} / ${Number(totalAmount || 0).toLocaleString()}
-          </small>
-        </p>
+
+        <div>
+          <h3 className="h5 fw-bold text-white mb-2">{title}</h3>
+          <p className="small text-white-50 line-clamp-2 mb-3">{text}</p>
+          <ProgressBar currentAmount={raised} totalAmount={goal} />
+          <div className="d-flex justify-content-between align-items-center mt-2 small">
+            <span className="fw-semibold text-white">${raised.toLocaleString()} raised</span>
+            <span className="text-white-50">Goal ${goal.toLocaleString()}</span>
+          </div>
+        </div>
       </div>
     </Link>
   );

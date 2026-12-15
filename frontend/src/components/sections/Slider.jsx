@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useSelector } from "react-redux";
 import CampaignSliderCard from "../cards/CampaignSliderCard";
 import { formatApiError } from "../../utils/formatError";
@@ -6,10 +7,11 @@ import "../../style/Slider.css";
 
 export default function Slider() {
   const { campaigns, loading, error } = useSelector((state) => state.campaigns);
+  const [startIndex, setStartIndex] = useState(0);
 
   if (loading && campaigns.length === 0) {
     return (
-      <div className="text-center my-5">
+      <div className="text-center py-5">
         <div className="spinner-border text-success" role="status">
           <span className="visually-hidden">Loading campaigns...</span>
         </div>
@@ -31,78 +33,78 @@ export default function Slider() {
     return null;
   }
 
+  const visibleCount = Math.min(3, campaigns.length);
+  const maxStart = Math.max(0, campaigns.length - visibleCount);
+  const safeStart = Math.min(startIndex, maxStart);
+  const visibleCampaigns = campaigns.slice(safeStart, safeStart + visibleCount);
+
+  const handlePrev = () => setStartIndex((prev) => (prev <= 0 ? maxStart : prev - 1));
+  const handleNext = () => setStartIndex((prev) => (prev >= maxStart ? 0 : prev + 1));
+
   return (
-    <div id="slider-section" className="slider-container py-5">
+    <section id="slider-section" className="od-showcase-section">
       <div className="container">
-        <div className="card-carousel border-0 shadow-none">
-          <div id="cardSlider" className="carousel slide" data-bs-ride="carousel">
-            {/* Carousel Controls */}
-            <div className="carousel-controls d-flex justify-content-between align-items-center border-0 gap-3 my-3">
-              <h4 className="gidole-regular text-dark mb-0">
-                Discover fundraisers inspired by what you care about
-              </h4>
-              <div className="d-flex gap-2">
-                <button
-                  className="custom-carousel-btn"
-                  type="button"
-                  data-bs-target="#cardSlider"
-                  data-bs-slide="prev"
-                  aria-label="Previous campaign slide"
-                >
-                  <i className="fas fa-chevron-left" aria-hidden="true"></i>
-                </button>
-                <button
-                  className="custom-carousel-btn"
-                  type="button"
-                  data-bs-target="#cardSlider"
-                  data-bs-slide="next"
-                  aria-label="Next campaign slide"
-                >
-                  <i className="fas fa-chevron-right" aria-hidden="true"></i>
-                </button>
-              </div>
-            </div>
-
-            {/* Carousel Indicators */}
-            <div className="carousel-indicators">
-              {campaigns.map((campaign, index) => (
-                <button
-                  type="button"
-                  data-bs-target="#cardSlider"
-                  data-bs-slide-to={index}
-                  className={index === 0 ? "active" : ""}
-                  aria-current={index === 0 ? "true" : undefined}
-                  aria-label={`Slide ${index + 1}`}
-                  key={campaign.id}
-                ></button>
-              ))}
-            </div>
-
-            {/* Carousel Items */}
-            <div className="carousel-inner">
-              {campaigns.map((campaign, index) => (
-                <div
-                  className={`carousel-item ${index === 0 ? "active" : ""}`}
-                  key={campaign.id}
-                >
-                  <div className="carousel-card">
-                    <div className="row justify-content-center">
-                      <CampaignSliderCard
-                        id={campaign.id}
-                        title={campaign.title}
-                        text={campaign.description}
-                        imgSrc={getCampaignImage(campaign)}
-                        totalAmount={campaign.goal_amount}
-                        currentAmount={campaign.raised_amount}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+        <div className="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+          <div>
+            <span className="od-section-kicker d-block">Trending Now</span>
+            <h2 className="h2 fw-bold mb-1">Discover inspiring fundraisers</h2>
+            <p className="text-muted mb-0">
+              Hand-picked community initiatives making a real impact today.
+            </p>
           </div>
+
+          {campaigns.length > visibleCount && (
+            <div className="d-flex align-items-center gap-2">
+              <button
+                type="button"
+                className="od-carousel-arrow"
+                onClick={handlePrev}
+                aria-label="Previous campaigns"
+              >
+                <i className="fa-solid fa-arrow-left" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                className="od-carousel-arrow"
+                onClick={handleNext}
+                aria-label="Next campaigns"
+              >
+                <i className="fa-solid fa-arrow-right" aria-hidden="true"></i>
+              </button>
+            </div>
+          )}
         </div>
+
+        <div className="row g-4">
+          {visibleCampaigns.map((campaign) => (
+            <div className="col-12 col-md-6 col-lg-4" key={campaign.id}>
+              <CampaignSliderCard
+                id={campaign.id}
+                title={campaign.title}
+                text={campaign.description}
+                imgSrc={getCampaignImage(campaign)}
+                totalAmount={campaign.goal_amount}
+                currentAmount={campaign.raised_amount}
+                category={campaign.category?.name}
+              />
+            </div>
+          ))}
+        </div>
+
+        {maxStart > 0 && (
+          <div className="d-flex justify-content-center gap-2 mt-4">
+            {Array.from({ length: maxStart + 1 }).map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                className={`od-carousel-dot ${idx === safeStart ? "active" : ""}`}
+                onClick={() => setStartIndex(idx)}
+                aria-label={`View slide group ${idx + 1}`}
+              />
+            ))}
+          </div>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

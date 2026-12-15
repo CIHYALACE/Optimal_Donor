@@ -15,13 +15,13 @@ function getCategoryIcon(categoryName = "") {
     case "education":
       return "fa-solid fa-graduation-cap";
     case "animals":
-      return "fa-solid fa-shield-dog";
+      return "fa-solid fa-paw";
     case "medical":
-      return "fa-solid fa-heart";
+      return "fa-solid fa-heart-pulse";
     case "business":
-      return "fa-solid fa-building";
+      return "fa-solid fa-briefcase";
     case "emergency":
-      return "fa-solid fa-umbrella";
+      return "fa-solid fa-kit-medical";
     default:
       return "fa-solid fa-hand-holding-heart";
   }
@@ -93,68 +93,85 @@ export default function CampaignsPage() {
   const totalPages = Math.max(1, Math.ceil((pagination?.count || 0) / PAGE_SIZE));
 
   return (
-    <div className="container mt-5 mb-5">
-      <div className="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
-        <div>
-          <h1 className="fs-bigger gidole-regular mb-2">Browse Fundraisers</h1>
-          <p className="fs-5 gidole-regular text-muted mb-0">
-            Discover causes around the world and support campaigns that matter to you.
-          </p>
-        </div>
-        <Link to="/campaigns/create" className="btn btn-success btn-lg">
-          <i className="fa-solid fa-plus me-2" aria-hidden="true"></i>
-          Start a Campaign
-        </Link>
-      </div>
+    <div>
+      {/* Modern Page Header */}
+      <section className="od-page-header py-5">
+        <div className="container">
+          <div className="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+            <div>
+              <span className="od-section-kicker d-block mb-1">Explore Causes</span>
+              <h1 className="display-5 fw-bold mb-2">Browse Fundraisers</h1>
+              <p className="lead text-muted mb-0" style={{ maxWidth: "560px" }}>
+                Discover verified community campaigns and support causes you care about.
+              </p>
+            </div>
+            <Link to="/campaigns/create" className="btn btn-success btn-lg px-4">
+              <i className="fa-solid fa-plus me-2" aria-hidden="true"></i>
+              Start a Campaign
+            </Link>
+          </div>
 
-      {/* Category Filter Strip */}
-      {categories.length > 0 && (
-        <div className="d-flex flex-wrap gap-2 mb-4">
-          <CategoryNavigationCard
-            name="All"
-            icon="fa-solid fa-border-all"
-            active={!selectedCategory}
-            onClick={() => updateParams({ category: "" })}
-          />
-          {categories.map((category) => (
-            <CategoryNavigationCard
-              key={category.id}
-              name={category.name}
-              icon={getCategoryIcon(category.name)}
-              active={String(category.id) === selectedCategory}
-              onClick={() => updateParams({ category: String(category.id) })}
-            />
-          ))}
+          {/* Category Pill Strip */}
+          {categories.length > 0 && (
+            <div className="d-flex flex-wrap gap-2">
+              <CategoryNavigationCard
+                name="All Causes"
+                icon="fa-solid fa-border-all"
+                active={!selectedCategory}
+                onClick={() => updateParams({ category: "" })}
+              />
+              {categories.map((category) => (
+                <CategoryNavigationCard
+                  key={category.id}
+                  name={category.name}
+                  icon={getCategoryIcon(category.name)}
+                  active={String(category.id) === selectedCategory}
+                  onClick={() => updateParams({ category: String(category.id) })}
+                />
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </section>
 
-      {/* Search, Filter & Sort Controls */}
-      <div className="card border-0 shadow-sm mb-4">
-        <div className="card-body">
+      <div className="container py-4">
+        {/* Search, Filter & Sort Toolbar */}
+        <div className="od-filter-bar p-3 p-md-4 mb-4">
           <div className="row g-3 align-items-end">
             <div className="col-12 col-md-4">
               <form onSubmit={handleSearchSubmit}>
-                <label htmlFor="campaignSearch" className="form-label small fw-semibold">
+                <label htmlFor="campaignSearch" className="form-label">
                   Search
                 </label>
-                <div className="input-group">
+                <div className="od-field-wrap has-right-btn">
+                  <i className="fa-solid fa-magnifying-glass od-field-icon" aria-hidden="true"></i>
                   <input
                     id="campaignSearch"
-                    type="search"
+                    type="text"
                     className="form-control"
                     placeholder="Title, description, or tag..."
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
                   />
-                  <button className="btn btn-success" type="submit" aria-label="Search">
-                    <i className="fa-solid fa-search" aria-hidden="true"></i>
-                  </button>
+                  {searchInput && (
+                    <button
+                      type="button"
+                      className="od-field-right-btn"
+                      aria-label="Clear search"
+                      onClick={() => {
+                        setSearchInput("");
+                        updateParams({ search: "" });
+                      }}
+                    >
+                      <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                  )}
                 </div>
               </form>
             </div>
 
             <div className="col-6 col-md-2">
-              <label htmlFor="filterTag" className="form-label small fw-semibold">
+              <label htmlFor="filterTag" className="form-label">
                 Tag
               </label>
               <select
@@ -173,7 +190,7 @@ export default function CampaignsPage() {
             </div>
 
             <div className="col-6 col-md-2">
-              <label htmlFor="filterStatus" className="form-label small fw-semibold">
+              <label htmlFor="filterStatus" className="form-label">
                 Status
               </label>
               <select
@@ -190,7 +207,7 @@ export default function CampaignsPage() {
             </div>
 
             <div className="col-8 col-md-3">
-              <label htmlFor="sortCampaigns" className="form-label small fw-semibold">
+              <label htmlFor="sortCampaigns" className="form-label">
                 Sort By
               </label>
               <select
@@ -209,90 +226,92 @@ export default function CampaignsPage() {
             <div className="col-4 col-md-1 d-grid">
               <button
                 type="button"
-                className="btn btn-outline-secondary"
+                className="btn btn-outline-secondary py-2"
                 onClick={handleClearFilters}
                 disabled={!hasActiveFilters}
-                title="Clear filters"
+                title="Reset filters"
               >
                 Reset
               </button>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Results summary */}
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <small className="text-muted">
-          Showing {campaigns.length} of {pagination?.count ?? campaigns.length} campaign
-          {(pagination?.count ?? campaigns.length) === 1 ? "" : "s"}
-          {search ? ` matching "${search}"` : ""}
-        </small>
-      </div>
+        {/* Results summary */}
+        <div className="d-flex justify-content-between align-items-center mb-3">
+          <span className="small text-muted fw-medium">
+            Showing <strong className="text-dark">{campaigns.length}</strong> of{" "}
+            <strong className="text-dark">{pagination?.count ?? campaigns.length}</strong> campaign
+            {(pagination?.count ?? campaigns.length) === 1 ? "" : "s"}
+            {search ? ` for "${search}"` : ""}
+          </span>
+        </div>
 
-      {loading && (
-        <div className="text-center py-5">
-          <div className="spinner-border text-success" role="status">
-            <span className="visually-hidden">Loading campaigns...</span>
+        {loading && (
+          <div className="text-center py-5">
+            <div className="spinner-border text-success" role="status">
+              <span className="visually-hidden">Loading campaigns...</span>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {error && (
-        <div className="alert alert-danger" role="alert">
-          {formatApiError(error, "Failed to load campaigns.")}
-        </div>
-      )}
+        {error && (
+          <div className="alert alert-danger rounded-4" role="alert">
+            {formatApiError(error, "Failed to load campaigns.")}
+          </div>
+        )}
 
-      {!loading && !error && campaigns.length === 0 && (
-        <div className="alert alert-info d-flex justify-content-between align-items-center">
-          <span>No campaigns matched your current filters.</span>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-primary"
-              onClick={handleClearFilters}
+        {!loading && !error && campaigns.length === 0 && (
+          <div className="od-card p-5 text-center">
+            <div
+              className="rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+              style={{ width: "64px", height: "64px", background: "var(--brand-50)", color: "var(--brand-600)" }}
             >
-              Clear Filters
-            </button>
-          )}
-        </div>
-      )}
+              <i className="fa-solid fa-magnifying-glass fs-4" aria-hidden="true"></i>
+            </div>
+            <h3 className="h5 fw-bold mb-2">No campaigns found</h3>
+            <p className="text-muted mb-3">
+              Try adjusting your search or clearing active filters.
+            </p>
+            {hasActiveFilters && (
+              <button type="button" className="btn btn-outline-success" onClick={handleClearFilters}>
+                Clear All Filters
+              </button>
+            )}
+          </div>
+        )}
 
-      {!loading && campaigns.length > 0 && <CampaignsSection campaigns={campaigns} />}
+        {!loading && campaigns.length > 0 && <CampaignsSection campaigns={campaigns} />}
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <nav aria-label="Campaigns pagination" className="mt-4 d-flex justify-content-center">
-          <ul className="pagination">
-            <li className={`page-item ${page <= 1 ? "disabled" : ""}`}>
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <nav aria-label="Campaigns pagination" className="mt-5 d-flex justify-content-center">
+            <div className="d-inline-flex align-items-center gap-2 bg-white px-3 py-2 rounded-pill shadow-sm border">
               <button
                 type="button"
-                className="page-link text-success"
+                className="btn btn-sm btn-outline-success"
                 onClick={() => updateParams({ page: page - 1 })}
                 disabled={page <= 1}
               >
-                Previous
+                <i className="fa-solid fa-chevron-left me-1" aria-hidden="true"></i>
+                Prev
               </button>
-            </li>
-            <li className="page-item disabled">
-              <span className="page-link text-dark">
+              <span className="small fw-semibold px-2 text-muted">
                 Page {page} of {totalPages}
               </span>
-            </li>
-            <li className={`page-item ${page >= totalPages ? "disabled" : ""}`}>
               <button
                 type="button"
-                className="page-link text-success"
+                className="btn btn-sm btn-outline-success"
                 onClick={() => updateParams({ page: page + 1 })}
                 disabled={page >= totalPages}
               >
                 Next
+                <i className="fa-solid fa-chevron-right ms-1" aria-hidden="true"></i>
               </button>
-            </li>
-          </ul>
-        </nav>
-      )}
+            </div>
+          </nav>
+        )}
+      </div>
     </div>
   );
 }

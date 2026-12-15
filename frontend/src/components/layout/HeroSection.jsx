@@ -1,75 +1,134 @@
 import { Link } from "react-router-dom";
 
 const HERO_CATEGORIES = [
-  { label: "Medical", img: "/hero_midical.jpg", to: "/campaigns?search=Medical" },
-  { label: "Emergency", img: "/hero_emergency.jpg", to: "/campaigns?search=Emergency" },
-  { label: "Education", img: "/hero_education.jpg", to: "/campaigns?search=Education" },
-  { label: "Animals", img: "/hero_animal.jpg", to: "/campaigns?search=Animal" },
-  { label: "Business", img: "/hero_business.jpg", to: "/campaigns?search=Business" },
-  { label: "Your Cause", img: "/hero_your_cause.jpg", to: "/campaigns/create" },
+  { label: "Medical", icon: "fa-solid fa-heart-pulse", img: "/hero_midical.jpg", to: "/campaigns?search=Medical" },
+  { label: "Emergency", icon: "fa-solid fa-kit-medical", img: "/hero_emergency.jpg", to: "/campaigns?search=Emergency" },
+  { label: "Education", icon: "fa-solid fa-graduation-cap", img: "/hero_education.jpg", to: "/campaigns?search=Education" },
+  { label: "Animals", icon: "fa-solid fa-paw", img: "/hero_animal.jpg", to: "/campaigns?search=Animal" },
+  { label: "Business", icon: "fa-solid fa-briefcase", img: "/hero_business.jpg", to: "/campaigns?search=Business" },
+  { label: "Your Cause", icon: "fa-solid fa-sparkles", img: "/hero_your_cause.jpg", to: "/campaigns/create" },
 ];
 
 export default function HeroSection() {
   return (
-    <div className="min-vh-100 d-flex align-items-center bg-light">
-      <div className="container py-5">
-        <div className="row align-items-center mb-5">
-          <div className="col-lg-6 text-center text-lg-start mb-4 mb-lg-0">
-            <div className="badge bg-success bg-opacity-10 text-success px-3 py-2 mb-3 fw-semibold">
-              #1 Crowdfunding Platform
+    <section className="od-hero">
+      <div className="container">
+        <div className="row align-items-center g-5 mb-5">
+          <div className="col-lg-6 text-center text-lg-start">
+            <div className="od-eyebrow mb-4">
+              <span className="od-eyebrow-dot" aria-hidden="true"></span>
+              Trusted Community Crowdfunding
             </div>
-            <h1 className="display-4 fw-bold mb-4 text-dark">
-              Alone we can do so little; Together we can do so much.
+
+            <h1 className="display-4 fw-bold mb-4" style={{ lineHeight: 1.1 }}>
+              Fund causes that{" "}
+              <span className="od-gradient-text">change lives</span> together.
             </h1>
-            <p className="lead text-muted mb-4">
-              Join thousands of people making a difference. Start your campaign today and bring your
-              cause to life.
+
+            <p className="lead mb-4" style={{ color: "var(--text-secondary)", lineHeight: 1.7 }}>
+              Back verified fundraisers for medical care, education, emergency relief, and local
+              innovation—or launch your own campaign in minutes.
             </p>
-            <div className="d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start">
-              <a
-                href="#slider-section"
-                className="btn btn-success btn-lg px-5 py-3 shadow-sm"
-                onClick={(e) => {
-                  e.preventDefault();
-                  document
-                    .getElementById("slider-section")
-                    ?.scrollIntoView({ behavior: "smooth" });
-                }}
-              >
-                Explore Campaigns
-              </a>
+
+            <div className="d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start mb-5">
+              <Link to="/campaigns" className="btn btn-success btn-lg px-4 py-3">
+                <i className="fa-solid fa-hand-holding-heart me-2" aria-hidden="true"></i>
+                Explore Fundraisers
+              </Link>
               <Link to="/campaigns/create" className="btn btn-outline-success btn-lg px-4 py-3">
                 Start a Campaign
               </Link>
             </div>
+
+            <div className="row g-3 text-center text-lg-start pt-2 border-top" style={{ borderColor: "var(--border-subtle)" }}>
+              <div className="col-4">
+                <div className="fs-4 fw-bold display-font" style={{ color: "var(--brand-950)" }}>
+                  $2.5M+
+                </div>
+                <small className="text-muted">Funds raised</small>
+              </div>
+              <div className="col-4">
+                <div className="fs-4 fw-bold display-font" style={{ color: "var(--brand-950)" }}>
+                  500+
+                </div>
+                <small className="text-muted">Active causes</small>
+              </div>
+              <div className="col-4">
+                <div className="fs-4 fw-bold display-font" style={{ color: "var(--brand-950)" }}>
+                  10k+
+                </div>
+                <small className="text-muted">Kind donors</small>
+              </div>
+            </div>
           </div>
 
           <div className="col-lg-6">
-            <div className="position-relative">
-              <img
-                src="/hero_midical.jpg"
-                alt="Community medical support fundraiser"
-                className="img-fluid rounded-4 shadow-lg"
-                style={{ maxHeight: "400px", width: "100%", objectFit: "cover" }}
-              />
+            <div className="od-hero-visual">
+              <div className="od-hero-img-frame">
+                <img
+                  src="/hero_midical.jpg"
+                  alt="Community members supporting medical crowdfunding"
+                  className="img-fluid w-100 object-fit-cover"
+                  style={{ height: "430px" }}
+                />
+              </div>
+
+              <div
+                className="od-floating-glass p-3 d-none d-sm-flex align-items-center gap-3 position-absolute"
+                style={{ bottom: "-18px", left: "24px", maxWidth: "290px" }}
+              >
+                <div
+                  className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{
+                    width: "46px",
+                    height: "46px",
+                    background: "var(--brand-100)",
+                    color: "var(--brand-700)",
+                  }}
+                >
+                  <i className="fa-solid fa-shield-heart fs-5" aria-hidden="true"></i>
+                </div>
+                <div>
+                  <div className="fw-bold small" style={{ color: "var(--text-primary)" }}>
+                    100% Transparent Tracking
+                  </div>
+                  <div className="text-muted" style={{ fontSize: "0.78rem" }}>
+                    Real-time goals, updates &amp; donor community
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Category Cards */}
-        <div className="row g-4 mt-4">
-          <div className="col-12 text-center mb-3">
-            <h3 className="fw-semibold text-dark">Choose Your Category</h3>
+        {/* Category Quick-Explore Strip */}
+        <div className="pt-4">
+          <div className="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <span className="od-section-kicker d-block">Categories</span>
+              <h2 className="h4 fw-bold mb-0">Browse by what matters to you</h2>
+            </div>
+            <Link
+              to="/campaigns"
+              className="text-decoration-none fw-semibold small"
+              style={{ color: "var(--brand-700)" }}
+            >
+              All categories <i className="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i>
+            </Link>
           </div>
 
-          {HERO_CATEGORIES.map((item) => (
-            <div className="col-6 col-md-4 col-lg-2" key={item.label}>
-              <Link to={item.to} className="text-decoration-none">
-                <div className="card border-0 shadow-sm h-100 hover-lift">
-                  <div className="card-body text-center p-3">
+          <div className="row g-3">
+            {HERO_CATEGORIES.map((item) => (
+              <div className="col-6 col-md-4 col-lg-2" key={item.label}>
+                <Link to={item.to} className="text-decoration-none">
+                  <div className="od-card h-100 p-3 text-center hover-lift">
                     <div
-                      className="rounded-circle overflow-hidden mb-3 mx-auto"
-                      style={{ width: "80px", height: "80px" }}
+                      className="rounded-circle overflow-hidden mx-auto mb-2 position-relative"
+                      style={{
+                        width: "68px",
+                        height: "68px",
+                        border: "3px solid var(--brand-50)",
+                      }}
                     >
                       <img
                         src={item.img}
@@ -77,14 +136,16 @@ export default function HeroSection() {
                         className="w-100 h-100 object-fit-cover"
                       />
                     </div>
-                    <h6 className="mb-0 fw-semibold text-dark">{item.label}</h6>
+                    <div className="fw-semibold small" style={{ color: "var(--text-primary)" }}>
+                      {item.label}
+                    </div>
                   </div>
-                </div>
-              </Link>
-            </div>
-          ))}
+                </Link>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
