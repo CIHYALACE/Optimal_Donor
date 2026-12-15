@@ -55,16 +55,25 @@ margin-bottom: 0;
 
 /* font size */
 
-.fs-0{
+.fs-0 {
   font-size: 3.5rem;
 }
 
-.fs-6{
-  font-size: 1.5rem;
+.fs-bigger {
+  font-size: 4rem;
 }
 
-.fs-bigger{
-  font-size: 4rem;
+.hover-lift {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.hover-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+
+.object-fit-cover {
+  object-fit: cover;
 }
 
 .card-registration .select-input.form-control[readonly]:not([disabled]) {
@@ -89,12 +98,14 @@ margin-bottom: 0;
   color: #198754;
 }
 
-.catigory-card {
+.category-card {
   border: 1px solid transparent;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
-.catigory-card:hover {
-  border: 1px solid black;
+.category-card:hover {
+  border: 1px solid #198754;
+  background-color: rgba(25, 135, 84, 0.05);
 }
 
 .card-carousel {

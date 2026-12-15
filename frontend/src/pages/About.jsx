@@ -6,35 +6,35 @@ const teamMembers = [
     name: 'Ahmed Soliman',
     title: 'CEO & Founder',
     image: '/Soliman.jpg',
-    bio: 'John has over 15 years of experience in the nonprofit sector and founded Optimal Donor to make fundraising more accessible to everyone.'
+    bio: 'Ahmed founded Optimal Donor with a vision to make transparent, community-driven fundraising accessible to everyone.'
   },
   {
     id: '2',
     name: 'AbdelRahman Youssef',
     title: 'Chief Operations Officer',
     image: '/Youssef.jpg',
-    bio: 'Maria leads our operations team, ensuring campaigns run smoothly and funds reach their intended recipients safely and quickly.'
+    bio: 'AbdelRahman leads operations, ensuring campaigns run smoothly and funds reach their intended recipients safely and quickly.'
   },
   {
     id: '3',
     name: 'Hosam Semry',
     title: 'Chief Technology Officer',
     image: '/Semry.jpg',
-    bio: 'David oversees our technical infrastructure and development, with a focus on creating a secure and user-friendly platform.'
+    bio: 'Hosam oversees our technical architecture and engineering, focusing on building a secure, reliable, and user-friendly platform.'
   },
   {
     id: '4',
     name: 'Mohamed Loay',
     title: 'Community Outreach Director',
     image: '/Loay.jpg',
-    bio: 'Priya builds relationships with communities and organizations to help spread awareness about fundraising opportunities.'
+    bio: 'Mohamed builds partnerships with local communities and organizations to raise awareness for impactful campaigns.'
   },
   {
     id: '5',
     name: 'Amr Hosam',
-    title: 'Community Outreach Director',
+    title: 'Partnerships & Growth Lead',
     image: '/Amr.jpeg',
-    bio: 'Priya builds relationships with communities and organizations to help spread awareness about fundraising opportunities.'
+    bio: 'Amr expands donor engagement and supports campaign organizers with tools and guidance to reach their goals.'
   },
   {
     id: '6',
@@ -188,7 +188,7 @@ const AboutPage = () => {
                 </div>
                 <div className="d-flex justify-content-center gap-3">
                   <a
-                    href="mailto:support@Optimal Donor.com"
+                    href="mailto:support@optimaldonor.com"
                     className="btn btn-success"
                   >
                     Email Us

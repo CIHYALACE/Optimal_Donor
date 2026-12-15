@@ -1,3 +1,14 @@
+import { Link } from "react-router-dom";
+
+const HERO_CATEGORIES = [
+  { label: "Medical", img: "/hero_midical.jpg", to: "/campaigns?search=Medical" },
+  { label: "Emergency", img: "/hero_emergency.jpg", to: "/campaigns?search=Emergency" },
+  { label: "Education", img: "/hero_education.jpg", to: "/campaigns?search=Education" },
+  { label: "Animals", img: "/hero_animal.jpg", to: "/campaigns?search=Animal" },
+  { label: "Business", img: "/hero_business.jpg", to: "/campaigns?search=Business" },
+  { label: "Your Cause", img: "/hero_your_cause.jpg", to: "/campaigns/create" },
+];
+
 export default function HeroSection() {
   return (
     <div className="min-vh-100 d-flex align-items-center bg-light">
@@ -11,29 +22,35 @@ export default function HeroSection() {
               Alone we can do so little; Together we can do so much.
             </h1>
             <p className="lead text-muted mb-4">
-              Join thousands of people making a difference. Start your campaign today and bring your cause to life.
+              Join thousands of people making a difference. Start your campaign today and bring your
+              cause to life.
             </p>
-            <a
-              href="#slider-section"
-              className="btn btn-success btn-lg px-5 py-3 shadow-sm"
-              onClick={(e) => {
-                e.preventDefault();
-                document
-                  .getElementById("slider-section")
-                  ?.scrollIntoView({ behavior: "smooth" });
-              }}
-            >
-              Get Started
-            </a>
+            <div className="d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start">
+              <a
+                href="#slider-section"
+                className="btn btn-success btn-lg px-5 py-3 shadow-sm"
+                onClick={(e) => {
+                  e.preventDefault();
+                  document
+                    .getElementById("slider-section")
+                    ?.scrollIntoView({ behavior: "smooth" });
+                }}
+              >
+                Explore Campaigns
+              </a>
+              <Link to="/campaigns/create" className="btn btn-outline-success btn-lg px-4 py-3">
+                Start a Campaign
+              </Link>
+            </div>
           </div>
 
           <div className="col-lg-6">
             <div className="position-relative">
               <img
                 src="/hero_midical.jpg"
-                alt="Medical"
+                alt="Community medical support fundraiser"
                 className="img-fluid rounded-4 shadow-lg"
-                style={{ maxHeight: '400px', width: '100%', objectFit: 'cover' }}
+                style={{ maxHeight: "400px", width: "100%", objectFit: "cover" }}
               />
             </div>
           </div>
@@ -45,122 +62,29 @@ export default function HeroSection() {
             <h3 className="fw-semibold text-dark">Choose Your Category</h3>
           </div>
 
-          <div className="col-6 col-md-4 col-lg-2">
-            <a href="#" className="text-decoration-none">
-              <div className="card border-0 shadow-sm h-100 hover-lift">
-                <div className="card-body text-center p-3">
-                  <div className="rounded-circle overflow-hidden mb-3 mx-auto" style={{ width: '80px', height: '80px' }}>
-                    <img
-                      src="/hero_midical.jpg"
-                      alt="Medical"
-                      className="w-100 h-100 object-fit-cover"
-                    />
+          {HERO_CATEGORIES.map((item) => (
+            <div className="col-6 col-md-4 col-lg-2" key={item.label}>
+              <Link to={item.to} className="text-decoration-none">
+                <div className="card border-0 shadow-sm h-100 hover-lift">
+                  <div className="card-body text-center p-3">
+                    <div
+                      className="rounded-circle overflow-hidden mb-3 mx-auto"
+                      style={{ width: "80px", height: "80px" }}
+                    >
+                      <img
+                        src={item.img}
+                        alt={item.label}
+                        className="w-100 h-100 object-fit-cover"
+                      />
+                    </div>
+                    <h6 className="mb-0 fw-semibold text-dark">{item.label}</h6>
                   </div>
-                  <h6 className="mb-0 fw-semibold text-dark">Medical</h6>
                 </div>
-              </div>
-            </a>
-          </div>
-
-          <div className="col-6 col-md-4 col-lg-2">
-            <a href="#" className="text-decoration-none">
-              <div className="card border-0 shadow-sm h-100 hover-lift">
-                <div className="card-body text-center p-3">
-                  <div className="rounded-circle overflow-hidden mb-3 mx-auto" style={{ width: '80px', height: '80px' }}>
-                    <img
-                      src="/hero_emergency.jpg"
-                      alt="Emergency"
-                      className="w-100 h-100 object-fit-cover"
-                    />
-                  </div>
-                  <h6 className="mb-0 fw-semibold text-dark">Emergency</h6>
-                </div>
-              </div>
-            </a>
-          </div>
-
-          <div className="col-6 col-md-4 col-lg-2">
-            <a href="#" className="text-decoration-none">
-              <div className="card border-0 shadow-sm h-100 hover-lift">
-                <div className="card-body text-center p-3">
-                  <div className="rounded-circle overflow-hidden mb-3 mx-auto" style={{ width: '80px', height: '80px' }}>
-                    <img
-                      src="/hero_education.jpg"
-                      alt="Education"
-                      className="w-100 h-100 object-fit-cover"
-                    />
-                  </div>
-                  <h6 className="mb-0 fw-semibold text-dark">Education</h6>
-                </div>
-              </div>
-            </a>
-          </div>
-
-          <div className="col-6 col-md-4 col-lg-2">
-            <a href="#" className="text-decoration-none">
-              <div className="card border-0 shadow-sm h-100 hover-lift">
-                <div className="card-body text-center p-3">
-                  <div className="rounded-circle overflow-hidden mb-3 mx-auto" style={{ width: '80px', height: '80px' }}>
-                    <img
-                      src="/hero_animal.jpg"
-                      alt="Animals"
-                      className="w-100 h-100 object-fit-cover"
-                    />
-                  </div>
-                  <h6 className="mb-0 fw-semibold text-dark">Animals</h6>
-                </div>
-              </div>
-            </a>
-          </div>
-
-          <div className="col-6 col-md-4 col-lg-2">
-            <a href="#" className="text-decoration-none">
-              <div className="card border-0 shadow-sm h-100 hover-lift">
-                <div className="card-body text-center p-3">
-                  <div className="rounded-circle overflow-hidden mb-3 mx-auto" style={{ width: '80px', height: '80px' }}>
-                    <img
-                      src="/hero_business.jpg"
-                      alt="Business"
-                      className="w-100 h-100 object-fit-cover"
-                    />
-                  </div>
-                  <h6 className="mb-0 fw-semibold text-dark">Business</h6>
-                </div>
-              </div>
-            </a>
-          </div>
-
-          <div className="col-6 col-md-4 col-lg-2">
-            <a href="#" className="text-decoration-none">
-              <div className="card border-0 shadow-sm h-100 hover-lift">
-                <div className="card-body text-center p-3">
-                  <div className="rounded-circle overflow-hidden mb-3 mx-auto" style={{ width: '80px', height: '80px' }}>
-                    <img
-                      src="/hero_your_cause.jpg"
-                      alt="Your Cause"
-                      className="w-100 h-100 object-fit-cover"
-                    />
-                  </div>
-                  <h6 className="mb-0 fw-semibold text-dark">Your Cause</h6>
-                </div>
-              </div>
-            </a>
-          </div>
+              </Link>
+            </div>
+          ))}
         </div>
       </div>
-
-      <style>{`
-        .hover-lift {
-          transition: transform 0.3s ease, box-shadow 0.3s ease;
-        }
-        .hover-lift:hover {
-          transform: translateY(-5px);
-          box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
-        }
-        .object-fit-cover {
-          object-fit: cover;
-        }
-      `}</style>
     </div>
   );
 }
