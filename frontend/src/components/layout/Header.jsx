@@ -6,7 +6,7 @@ import { useSelector } from "react-redux";
 import { useState } from "react";
 
 export default function Header() {
-  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated);
+  const { isAuthenticated, user } = useSelector((state) => state.auth);
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
 
@@ -20,75 +20,118 @@ export default function Header() {
     }
   };
 
+  const userInitial = user?.name?.trim()?.charAt(0)?.toUpperCase() || "U";
+
   return (
-    <Navbar expand="lg" className="bg-dark position-sticky top-0 z-1">
+    <Navbar expand="lg" className="od-navbar sticky-top">
       <Container>
-        <Navbar.Toggle
-          aria-controls="basic-navbar-nav"
-          aria-label="Toggle navigation"
-          style={{ backgroundColor: "white" }}
-        />
         <Navbar.Brand
           as={Link}
           to="/"
-          className="font-weight-bold fs-md-3 fw-bold big-shoulders d-flex align-items-center flex-row gap-2"
+          className="d-flex align-items-center gap-2 text-decoration-none me-4"
         >
-          <img
-            alt="Optimal Donor logo"
-            src="/donate.png"
-            width="45"
-            height="45"
-            className="d-inline-block align-top"
-          />{" "}
-          <span className="fw-bold fs-4 text-success">Optimal Donor</span>
+          <span className="od-brand-icon">
+            <img
+              alt="Optimal Donor"
+              src="/donate.png"
+              width="28"
+              height="28"
+              className="object-fit-contain"
+            />
+          </span>
+          <span className="fw-bold fs-5 display-font" style={{ color: "var(--brand-950)" }}>
+            Optimal<span style={{ color: "var(--brand-600)" }}>Donor</span>
+          </span>
         </Navbar.Brand>
-        <NavLink
-          className="nav-link d-inline d-lg-none"
-          to={isAuthenticated ? "/profile" : "/login"}
-          aria-label={isAuthenticated ? "View profile" : "Sign in"}
-        >
-          <i className="fa-solid fa-user fs-5 px-2 text-success" aria-hidden="true"></i>
-        </NavLink>
-        <Navbar.Collapse id="basic-navbar-nav">
-          <Nav className="ms-auto fw-bold align-items-lg-center">
-            <Nav.Link as={NavLink} to="/" end className="nav-link text-light">
+
+        <div className="d-flex align-items-center gap-2 d-lg-none">
+          <Link
+            to={isAuthenticated ? "/profile" : "/login"}
+            className="btn btn-sm btn-outline-success"
+            aria-label={isAuthenticated ? "View profile" : "Sign in"}
+          >
+            {isAuthenticated ? userInitial : "Sign in"}
+          </Link>
+          <Navbar.Toggle aria-controls="main-navbar-nav" aria-label="Toggle navigation" />
+        </div>
+
+        <Navbar.Collapse id="main-navbar-nav">
+          <Nav className="me-auto align-items-lg-center gap-1 mt-3 mt-lg-0">
+            <Nav.Link as={NavLink} to="/" end className="od-nav-link">
               Home
             </Nav.Link>
-            <Nav.Link as={NavLink} to="/about" className="nav-link text-light">
+            <Nav.Link as={NavLink} to="/campaigns" className="od-nav-link">
+              Explore
+            </Nav.Link>
+            <Nav.Link as={NavLink} to="/about" className="od-nav-link">
               About
             </Nav.Link>
-            <Nav.Link as={NavLink} to="/campaigns" className="nav-link text-light">
-              Campaigns
-            </Nav.Link>
-            {isAuthenticated && (
-              <Nav.Link as={NavLink} to="/campaigns/create" className="nav-link text-success">
-                + Start Campaign
-              </Nav.Link>
-            )}
-            <Nav.Link className="nav-link text-light me-2" href="#contact-section">
+            <Nav.Link href="#contact-section" className="od-nav-link">
               Contact
             </Nav.Link>
-            <form className="d-flex my-2 my-lg-0" onSubmit={handleSearch} role="search">
+          </Nav>
+
+          <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 gap-lg-3 mt-3 mt-lg-0">
+            <form className="od-search-pill" onSubmit={handleSearch} role="search">
+              <button
+                type="submit"
+                className="od-search-icon-btn me-1"
+                aria-label="Submit search"
+              >
+                <i className="fa-solid fa-magnifying-glass" style={{ fontSize: "0.85rem" }} aria-hidden="true"></i>
+              </button>
               <input
-                type="search"
-                className="form-control me-2"
-                placeholder="Search campaigns..."
+                type="text"
+                placeholder="Search fundraisers..."
                 aria-label="Search campaigns"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                className="flex-grow-1"
               />
-              <button className="btn btn-success" type="submit" aria-label="Submit search">
-                <i className="fa-solid fa-search" aria-hidden="true"></i>
-              </button>
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="od-search-icon-btn"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery("")}
+                >
+                  <i className="fa-solid fa-xmark" style={{ fontSize: "0.8rem" }} aria-hidden="true"></i>
+                </button>
+              )}
             </form>
-            <NavLink
-              className="nav-link d-none d-lg-inline"
-              to={isAuthenticated ? "/profile" : "/login"}
-              aria-label={isAuthenticated ? "View profile" : "Sign in"}
-            >
-              <i className="fa-solid fa-user fs-5 px-2 text-success" aria-hidden="true"></i>
-            </NavLink>
-          </Nav>
+
+            <Link to="/campaigns/create" className="btn btn-success btn-sm px-3 py-2">
+              <i className="fa-solid fa-plus me-1" aria-hidden="true"></i>
+              Start a Campaign
+            </Link>
+
+            {isAuthenticated ? (
+              <Link
+                to="/profile"
+                className="d-none d-lg-inline-flex align-items-center gap-2 text-decoration-none ps-1 pe-3 py-1 rounded-pill border"
+                style={{
+                  borderColor: "var(--border-subtle)",
+                  backgroundColor: "#ffffff",
+                  color: "var(--text-primary)",
+                }}
+                aria-label="View profile"
+              >
+                <span className="od-avatar-circle" style={{ width: "32px", height: "32px" }}>
+                  {userInitial}
+                </span>
+                <span className="small fw-semibold">
+                  {user?.name?.split(" ")[0] || "Profile"}
+                </span>
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                className="btn btn-outline-success btn-sm px-3 py-2 d-none d-lg-inline-flex align-items-center"
+              >
+                Sign In
+              </Link>
+            )}
+          </div>
         </Navbar.Collapse>
       </Container>
     </Navbar>

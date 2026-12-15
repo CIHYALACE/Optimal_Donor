@@ -1,22 +1,27 @@
-export default function ProgressBar({ currentAmount, totalAmount }) {
+export default function ProgressBar({ currentAmount, totalAmount, showPercent = false }) {
   const current = Number(currentAmount) || 0;
   const total = Number(totalAmount) || 0;
   const rawPercentage = total <= 0 ? 0 : (current / total) * 100;
-  const clampedPercentage = Math.min(100, Math.max(0, Number.isFinite(rawPercentage) ? rawPercentage : 0));
-  const displayPercentage = clampedPercentage.toFixed(1);
+  const clamped = Math.min(100, Math.max(0, Number.isFinite(rawPercentage) ? rawPercentage : 0));
 
   return (
-    <div className="progress" style={{ height: "1.1rem" }}>
+    <div>
       <div
-        className="progress-bar bg-success"
+        className="od-progress-track"
         role="progressbar"
-        style={{ width: `${clampedPercentage}%` }}
-        aria-valuenow={Math.round(clampedPercentage)}
+        aria-valuenow={Math.round(clamped)}
         aria-valuemin="0"
         aria-valuemax="100"
       >
-        {displayPercentage}%
+        <div className="od-progress-fill" style={{ width: `${clamped}%` }} />
       </div>
+      {showPercent && (
+        <div className="d-flex justify-content-end mt-1">
+          <small className="fw-semibold" style={{ color: "var(--brand-700)" }}>
+            {clamped.toFixed(0)}% funded
+          </small>
+        </div>
+      )}
     </div>
   );
 }
