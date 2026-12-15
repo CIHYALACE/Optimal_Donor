@@ -8,7 +8,6 @@ class CustomActivationEmail(email.ActivationEmail):
         context = super().get_context_data()
         # Fix the path for activation
         context["url"] = f"{settings.FRONTEND_URL}/users/activate/{context['uid']}/{context['token']}"
-        print(f"Activation URL: {context['url']}")  # Debugging line
         return context
 
 
@@ -19,5 +18,4 @@ class CustomPasswordResetEmail(email.PasswordResetEmail):
         context = super().get_context_data()
         # Update path to match what's in the Djoser settings
         context["url"] = f"{settings.FRONTEND_URL}/password/reset/confirm/{context['uid']}/{context['token']}"
-        print(f"Password Reset URL: {context['url']}")  # Debugging line
         return context

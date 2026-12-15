@@ -37,6 +37,11 @@ class CustomUser(AbstractUser):
 
     objects = CustomUserManager()
 
+    def save(self, *args, **kwargs):
+        if self.phone_number == "":
+            self.phone_number = None
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return self.email
 
@@ -51,7 +56,7 @@ class UserProfile(models.Model):
 
     def get_donated_campaigns(self):
         Campaign = apps.get_model('core', 'Campaign')
-        return Campaign.objects.filter(donations__user=self.user)
+        return Campaign.objects.filter(donations__user=self.user).distinct()
 
     def __str__(self):
         return self.user.name
