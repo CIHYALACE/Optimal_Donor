@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import apiClient from "../api/client";
@@ -55,6 +55,7 @@ export default function CampaignDetailsPage() {
 
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const galleryTouchX = useRef(null);
 
   const [showDonationForm, setShowDonationForm] = useState(false);
   const [donationAmount, setDonationAmount] = useState("");
@@ -504,8 +505,23 @@ export default function CampaignDetailsPage() {
             <div className="od-card overflow-hidden mb-4">
               <div
                 className="position-relative"
-                style={{ cursor: "zoom-in" }}
+                style={{ cursor: "zoom-in", touchAction: "pan-y" }}
                 onClick={() => setLightboxOpen(true)}
+                onTouchStart={(e) => {
+                  galleryTouchX.current = e.touches[0].clientX;
+                }}
+                onTouchEnd={(e) => {
+                  if (galleryTouchX.current === null || images.length <= 1) return;
+                  const delta = galleryTouchX.current - e.changedTouches[0].clientX;
+                  galleryTouchX.current = null;
+                  if (Math.abs(delta) > 40) {
+                    setSelectedImageIdx((prev) =>
+                      delta > 0
+                        ? (prev + 1) % images.length
+                        : (prev - 1 + images.length) % images.length
+                    );
+                  }
+                }}
                 title="Click to view fullscreen"
               >
                 <img
@@ -523,6 +539,15 @@ export default function CampaignDetailsPage() {
                   )}
                   <span className="od-glass-pill text-capitalize">{currentCampaign.status}</span>
                 </div>
+                {images.length > 1 && (
+                  <span
+                    className="od-glass-pill position-absolute bottom-0 start-0 m-3"
+                    style={{ fontSize: "0.74rem" }}
+                  >
+                    <i className="fa-regular fa-images me-1" aria-hidden="true"></i>
+                    {selectedImageIdx + 1} / {images.length}
+                  </span>
+                )}
                 <span
                   className="od-glass-pill position-absolute bottom-0 end-0 m-3"
                   style={{ fontSize: "0.74rem" }}

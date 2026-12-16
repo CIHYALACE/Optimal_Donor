@@ -22,7 +22,9 @@ export default function HeroSection() {
     }
   }, [dispatch, platformStats]);
 
-  const totalRaised = platformStats ? `$${Number(platformStats.total_raised || 0).toLocaleString()}` : "—";
+  const totalRaised = platformStats
+    ? `$${Math.round(Number(platformStats.total_raised || 0)).toLocaleString()}`
+    : "—";
   const totalCampaigns = platformStats ? platformStats.total_campaigns.toLocaleString() : "—";
   const totalDonors = platformStats ? platformStats.total_donors.toLocaleString() : "—";
   return (
@@ -45,7 +47,7 @@ export default function HeroSection() {
               innovation—or launch your own campaign in minutes.
             </p>
 
-            <div className="d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start mb-5">
+            <div className="od-hero-actions d-flex flex-wrap gap-2 gap-sm-3 justify-content-center justify-content-lg-start mb-4 mb-lg-5">
               <Link to="/campaigns" className="btn btn-success btn-lg px-4 py-3">
                 <i className="fa-solid fa-hand-holding-heart me-2" aria-hidden="true"></i>
                 Explore Fundraisers
@@ -55,24 +57,24 @@ export default function HeroSection() {
               </Link>
             </div>
 
-            <div className="row g-3 text-center text-lg-start pt-2 border-top" style={{ borderColor: "var(--border-subtle)" }}>
+            <div className="od-hero-stats row g-2 g-sm-3 text-center text-lg-start pt-3 border-top" style={{ borderColor: "var(--border-subtle)" }}>
               <div className="col-4">
-                <div className="fs-4 fw-bold display-font" style={{ color: "var(--text-primary)" }}>
+                <div className="od-hero-stat-val fs-4 fw-bold display-font" style={{ color: "var(--text-primary)" }}>
                   {totalRaised}
                 </div>
                 <small className="text-muted">Funds raised</small>
               </div>
               <div className="col-4">
-                <div className="fs-4 fw-bold display-font" style={{ color: "var(--text-primary)" }}>
+                <div className="od-hero-stat-val fs-4 fw-bold display-font" style={{ color: "var(--text-primary)" }}>
                   {totalCampaigns}
                 </div>
-                <small className="text-muted">Published causes</small>
+                <small className="text-muted">Causes</small>
               </div>
               <div className="col-4">
-                <div className="fs-4 fw-bold display-font" style={{ color: "var(--text-primary)" }}>
+                <div className="od-hero-stat-val fs-4 fw-bold display-font" style={{ color: "var(--text-primary)" }}>
                   {totalDonors}
                 </div>
-                <small className="text-muted">Community donors</small>
+                <small className="text-muted">Donors</small>
               </div>
             </div>
           </div>
@@ -128,18 +130,18 @@ export default function HeroSection() {
             </div>
             <Link
               to="/campaigns"
-              className="text-decoration-none fw-semibold small"
+              className="text-decoration-none fw-semibold small text-nowrap flex-shrink-0 ms-2"
               style={{ color: "var(--brand-700)" }}
             >
               All categories <i className="fa-solid fa-arrow-right ms-1" aria-hidden="true"></i>
             </Link>
           </div>
 
-          <div className="row g-3">
+          <div className="row g-3 od-mobile-cat-rail">
             {HERO_CATEGORIES.map((item) => (
-              <div className="col-6 col-md-4 col-lg-2" key={item.label}>
+              <div className="col-6 col-md-4 col-lg-2 od-mobile-cat-item" key={item.label}>
                 <Link to={item.to} className="text-decoration-none">
-                  <div className="od-card h-100 p-3 text-center hover-lift">
+                  <div className="od-card od-cat-card h-100 p-3 text-center hover-lift">
                     <div
                       className="rounded-circle overflow-hidden mx-auto mb-2 position-relative"
                       style={{

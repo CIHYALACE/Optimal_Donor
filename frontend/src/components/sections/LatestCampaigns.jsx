@@ -59,9 +59,9 @@ export default function LatestCampaigns() {
         {latestCampaigns.length === 0 ? (
           <p className="text-muted text-center py-4">No campaigns available yet.</p>
         ) : (
-          <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+          <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3 g-md-4 od-mobile-snap-row">
             {latestCampaigns.map((campaign) => (
-              <div className="col" key={campaign.id}>
+              <div className="col od-mobile-snap-col" key={campaign.id}>
                 <FeaturedCampaignCard
                   title={campaign.title}
                   text={campaign.description}

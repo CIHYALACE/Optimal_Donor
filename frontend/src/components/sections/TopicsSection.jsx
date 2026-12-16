@@ -40,9 +40,9 @@ export default function TopicsSection() {
             </div>
           </div>
         ) : (
-          <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+          <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3 g-md-4 od-mobile-snap-row">
             {featuredCampaigns.map((campaign) => (
-              <div className="col" key={campaign.id}>
+              <div className="col od-mobile-snap-col" key={campaign.id}>
                 <FeaturedCampaignCard
                   title={campaign.title}
                   text={campaign.description}
