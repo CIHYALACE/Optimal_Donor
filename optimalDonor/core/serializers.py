@@ -1,9 +1,18 @@
 from decimal import Decimal
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from .models import (
-    Category, Tag, CampaignImage, Campaign,
-    Donation, Rating, Comment, Report,
+    Bookmark,
+    Campaign,
+    CampaignImage,
+    CampaignUpdate,
+    Category,
+    Comment,
+    Donation,
+    Rating,
+    Report,
+    Tag,
 )
 
 
@@ -25,6 +34,19 @@ class CampaignImageSerializer(serializers.ModelSerializer):
         fields = ['id', 'campaign', 'image']
 
 
+class CampaignUpdateSerializer(serializers.ModelSerializer):
+    author = serializers.ReadOnlyField(source='author.name')
+    author_id = serializers.ReadOnlyField(source='author.id')
+    campaign_id = serializers.PrimaryKeyRelatedField(
+        queryset=Campaign.objects.all(), source='campaign'
+    )
+
+    class Meta:
+        model = CampaignUpdate
+        fields = ['id', 'campaign_id', 'author', 'author_id', 'title', 'content', 'image', 'created_at']
+        read_only_fields = ['id', 'author', 'author_id', 'created_at']
+
+
 class CampaignSerializer(serializers.ModelSerializer):
     owner = serializers.ReadOnlyField(source='owner.name')
     owner_id = serializers.ReadOnlyField(source='owner.id')
@@ -39,15 +61,28 @@ class CampaignSerializer(serializers.ModelSerializer):
     images = CampaignImageSerializer(many=True, read_only=True)
     average_rating = serializers.FloatField(read_only=True)
     is_published = serializers.BooleanField(default=True)
+    is_bookmarked = serializers.SerializerMethodField()
 
     class Meta:
         model = Campaign
         fields = [
             'id', 'title', 'description', 'category', 'category_id', 'goal_amount', 'raised_amount',
             'start_time', 'end_date', 'owner', 'owner_id', 'status', 'tags', 'tag_ids', 'images',
-            'average_rating', 'is_published', 'is_featured',
+            'average_rating', 'is_published', 'is_featured', 'is_bookmarked',
         ]
-        read_only_fields = ['id', 'start_time', 'raised_amount', 'owner', 'owner_id', 'status', 'is_featured']
+        read_only_fields = [
+            'id', 'start_time', 'raised_amount', 'owner', 'owner_id',
+            'status', 'is_featured', 'is_bookmarked',
+        ]
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_is_bookmarked(self, obj) -> bool:
+        if hasattr(obj, 'user_bookmarked'):
+            return bool(obj.user_bookmarked)
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return Bookmark.objects.filter(user=request.user, campaign=obj).exists()
+        return False
 
     def validate_goal_amount(self, value):
         if value <= Decimal('0.00'):
@@ -63,6 +98,18 @@ class CampaignSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class BookmarkSerializer(serializers.ModelSerializer):
+    campaign = CampaignSerializer(read_only=True)
+    campaign_id = serializers.PrimaryKeyRelatedField(
+        queryset=Campaign.objects.filter(is_published=True), source='campaign', write_only=True
+    )
+
+    class Meta:
+        model = Bookmark
+        fields = ['id', 'campaign', 'campaign_id', 'created_at']
+        read_only_fields = ['id', 'campaign', 'created_at']
+
+
 class DonationSerializer(serializers.ModelSerializer):
     user = serializers.ReadOnlyField(source='user.name')
     user_id = serializers.ReadOnlyField(source='user.id')
@@ -73,7 +120,10 @@ class DonationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Donation
-        fields = ['id', 'user', 'user_id', 'campaign', 'campaign_id', 'amount', 'created_at']
+        fields = [
+            'id', 'user', 'user_id', 'campaign', 'campaign_id',
+            'amount', 'message', 'is_anonymous', 'created_at',
+        ]
         read_only_fields = ['id', 'user', 'user_id', 'campaign', 'created_at']
 
 
@@ -109,14 +159,15 @@ class ReportSerializer(serializers.ModelSerializer):
     reporter = serializers.ReadOnlyField(source='reporter.name')
     project_title = serializers.CharField(source='project.title', read_only=True)
     comment_id = serializers.IntegerField(source='comment.id', read_only=True)
+    comment_text = serializers.CharField(source='comment.text', read_only=True)
 
     class Meta:
         model = Report
         fields = [
             'id', 'reporter', 'report_type', 'project', 'project_title',
-            'comment', 'comment_id', 'reason', 'created_at',
+            'comment', 'comment_id', 'comment_text', 'reason', 'is_resolved', 'created_at',
         ]
-        read_only_fields = ['id', 'reporter', 'created_at']
+        read_only_fields = ['id', 'reporter', 'is_resolved', 'created_at']
 
     def validate(self, attrs):
         report_type = attrs.get('report_type', getattr(self.instance, 'report_type', None))

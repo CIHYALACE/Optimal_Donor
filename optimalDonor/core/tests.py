@@ -246,6 +246,12 @@ class CoreAPITests(APITestCase):
         bad_nan = self.client.post(f"/campaigns/{self.campaign.id}/donate/", {"amount": "NaN"})
         self.assertEqual(bad_nan.status_code, status.HTTP_400_BAD_REQUEST)
 
+        # Over-goal donation must be refused with exact remaining amount
+        over = self.client.post(f"/campaigns/{self.campaign.id}/donate/", {"amount": "1500.00"})
+        self.assertEqual(over.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(over.data["remaining_amount"], Decimal("1000.00"))
+        self.assertIn("1,000.00", over.data["error"])
+
         ok = self.client.post(f"/campaigns/{self.campaign.id}/donate/", {"amount": "1000.00"})
         self.assertEqual(ok.status_code, status.HTTP_201_CREATED)
         self.campaign.refresh_from_db()
@@ -324,4 +330,87 @@ class CoreAPITests(APITestCase):
     def test_api_docs_available(self):
         self.assertEqual(self.client.get("/api/schema/").status_code, status.HTTP_200_OK)
         self.assertEqual(self.client.get("/api/docs/").status_code, status.HTTP_200_OK)
+
+    def test_bookmarks_updates_anonymous_donation_stats_and_moderation(self):
+        staff = CustomUser.objects.create_superuser(
+            email="admin@example.com",
+            name="Admin User",
+            password="StrongPassword123!",
+        )
+
+        # Bookmarks toggle & list
+        self.client.force_authenticate(user=self.other)
+        b1 = self.client.post(f"/campaigns/{self.campaign.id}/bookmark/")
+        self.assertEqual(b1.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(b1.data["bookmarked"])
+        listed = self.client.get("/bookmarks/")
+        self.assertEqual(len(listed.data), 1)
+        b2 = self.client.post(f"/campaigns/{self.campaign.id}/bookmark/")
+        self.assertFalse(b2.data["bookmarked"])
+
+        # Campaign updates (owner only)
+        u_forbidden = self.client.post(
+            "/campaign-updates/",
+            {"campaign_id": self.campaign.id, "title": "Sneak", "content": "No"},
+        )
+        self.assertEqual(u_forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.owner)
+        u_ok = self.client.post(
+            "/campaign-updates/",
+            {"campaign_id": self.campaign.id, "title": "Milestone 1", "content": "Clinic built!"},
+        )
+        self.assertEqual(u_ok.status_code, status.HTTP_201_CREATED)
+        u_list = self.client.get(f"/campaign-updates/?campaign={self.campaign.id}")
+        self.assertEqual(len(u_list.data), 1)
+
+        # Anonymous donation with message + recent-donations privacy
+        self.client.force_authenticate(user=self.other)
+        don = self.client.post(
+            f"/campaigns/{self.campaign.id}/donate/",
+            {"amount": "50.00", "message": "Keep going!", "is_anonymous": True},
+        )
+        self.assertEqual(don.status_code, status.HTTP_201_CREATED)
+        recent = self.client.get(f"/campaigns/{self.campaign.id}/recent-donations/")
+        self.assertEqual(recent.status_code, status.HTTP_200_OK)
+        self.assertEqual(recent.data[0]["donor_name"], "Anonymous Donor")
+        self.assertEqual(recent.data[0]["message"], "Keep going!")
+
+        # Platform stats
+        stats = self.client.get("/stats/")
+        self.assertEqual(stats.status_code, status.HTTP_200_OK)
+        self.assertEqual(stats.data["total_campaigns"], 1)
+        self.assertEqual(stats.data["total_donations"], 1)
+
+        # Staff moderation: toggle featured & resolve report
+        rep = self.client.post(
+            f"/reports/campaign/{self.campaign.id}/",
+            {"reason": "Check details"},
+        )
+        report_id = rep.data["id"]
+        self.assertEqual(
+            self.client.post(f"/campaigns/{self.campaign.id}/toggle-featured/").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        self.client.force_authenticate(user=staff)
+        feat = self.client.post(f"/campaigns/{self.campaign.id}/toggle-featured/")
+        self.assertEqual(feat.status_code, status.HTTP_200_OK)
+        self.assertTrue(feat.data["is_featured"])
+
+        resolved = self.client.patch(f"/reports/{report_id}/resolve/", {"is_resolved": True})
+        self.assertEqual(resolved.status_code, status.HTTP_200_OK)
+        self.assertTrue(resolved.data["is_resolved"])
+
+    def test_invalid_image_upload_rejected_server_side(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.client.force_authenticate(user=self.owner)
+        fake_img = SimpleUploadedFile("not_an_image.jpg", b"not real image bytes", content_type="image/jpeg")
+        res = self.client.post(
+            "/campaign-images/",
+            {"campaign": self.campaign.id, "image": fake_img},
+            format="multipart",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 

@@ -4,6 +4,7 @@ from django.db import models
 from django.db.models import Avg
 from django.utils import timezone
 from users.models import CustomUser
+from .validators import validate_uploaded_image
 
 
 class Category(models.Model):
@@ -82,10 +83,51 @@ class Campaign(models.Model):
 
 class CampaignImage(models.Model):
     campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name='images')
-    image = models.ImageField(upload_to='campaign_images/')
+    image = models.ImageField(
+        upload_to='campaign_images/',
+        validators=[validate_uploaded_image],
+    )
 
     def __str__(self):
         return f"Image for {self.campaign.title}"
+
+
+class CampaignUpdate(models.Model):
+    campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name='updates')
+    author = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='campaign_updates')
+    title = models.CharField(max_length=200)
+    content = models.TextField()
+    image = models.ImageField(
+        upload_to='campaign_updates/',
+        blank=True,
+        null=True,
+        validators=[validate_uploaded_image],
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['campaign', '-created_at'], name='upd_camp_created_idx'),
+        ]
+
+    def __str__(self):
+        return f"Update '{self.title}' on {self.campaign.title}"
+
+
+class Bookmark(models.Model):
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name='bookmarks')
+    campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name='bookmarks')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'campaign'], name='unique_user_campaign_bookmark'),
+        ]
+
+    def __str__(self):
+        return f"{self.user.name} bookmarked {self.campaign.title}"
 
 
 class Donation(models.Model):
@@ -96,6 +138,9 @@ class Donation(models.Model):
         decimal_places=2,
         validators=[MinValueValidator(Decimal('0.01'))],
     )
+    message = models.CharField(max_length=280, blank=True, default='')
+    is_anonymous = models.BooleanField(default=False)
+    stripe_session_id = models.CharField(max_length=255, blank=True, null=True, unique=True)
     created_at = models.DateTimeField(auto_now_add=True, null=True)
 
     class Meta:
@@ -151,6 +196,7 @@ class Report(models.Model):
     project = models.ForeignKey(Campaign, on_delete=models.CASCADE, null=True, blank=True, related_name='reports')
     comment = models.ForeignKey(Comment, on_delete=models.CASCADE, null=True, blank=True, related_name='reports')
     reason = models.TextField()
+    is_resolved = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True, null=True)
 
     def __str__(self):

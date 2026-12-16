@@ -1,5 +1,16 @@
 from django.contrib import admin
-from .models import Campaign, Category, Tag, CampaignImage, Donation, Rating, Comment, Report
+from .models import (
+    Bookmark,
+    Campaign,
+    CampaignImage,
+    CampaignUpdate,
+    Category,
+    Comment,
+    Donation,
+    Rating,
+    Report,
+    Tag,
+)
 
 
 class CampaignAdmin(admin.ModelAdmin):
@@ -41,9 +52,28 @@ class CampaignImageAdmin(admin.ModelAdmin):
 admin.site.register(CampaignImage, CampaignImageAdmin)
 
 
+class CampaignUpdateAdmin(admin.ModelAdmin):
+    list_display = ('title', 'campaign', 'author', 'created_at')
+    search_fields = ('title', 'campaign__title', 'author__name')
+    ordering = ('-created_at',)
+
+
+admin.site.register(CampaignUpdate, CampaignUpdateAdmin)
+
+
+class BookmarkAdmin(admin.ModelAdmin):
+    list_display = ('user', 'campaign', 'created_at')
+    search_fields = ('user__email', 'campaign__title')
+    ordering = ('-created_at',)
+
+
+admin.site.register(Bookmark, BookmarkAdmin)
+
+
 class DonationAdmin(admin.ModelAdmin):
-    list_display = ('user', 'campaign', 'amount', 'created_at')
+    list_display = ('user', 'campaign', 'amount', 'is_anonymous', 'created_at')
     search_fields = ('user__email', 'user__name', 'campaign__title')
+    list_filter = ('is_anonymous',)
     ordering = ('-created_at',)
 
 
@@ -69,9 +99,9 @@ admin.site.register(Comment, CommentAdmin)
 
 
 class ReportAdmin(admin.ModelAdmin):
-    list_display = ('id', 'reporter', 'report_type', 'project', 'comment', 'created_at')
+    list_display = ('id', 'reporter', 'report_type', 'project', 'comment', 'is_resolved', 'created_at')
     search_fields = ('reporter__email', 'reporter__name', 'reason')
-    list_filter = ('report_type',)
+    list_filter = ('report_type', 'is_resolved')
     ordering = ('-created_at',)
 
 
