@@ -194,29 +194,7 @@ export default function UserProfile() {
   return (
     <div className="pb-5">
       {/* Sleek Deep-Forest Cover Banner */}
-      <div className="od-banner-mesh position-relative od-profile-cover">
-        <Container className="h-100 d-flex justify-content-end align-items-start pt-3 pt-md-4">
-          <div className="d-flex gap-2">
-            <Link to="/campaigns/create" className="btn btn-success btn-sm px-3 py-2">
-              <i className="fa-solid fa-plus me-1" aria-hidden="true"></i>
-              New Campaign
-            </Link>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="btn btn-sm px-3 py-2 text-white"
-              style={{
-                background: "rgba(255,255,255,0.14)",
-                backdropFilter: "blur(8px)",
-                border: "1px solid rgba(255,255,255,0.22)",
-              }}
-            >
-              <i className="fa-solid fa-right-from-bracket me-1" aria-hidden="true"></i>
-              Sign Out
-            </button>
-          </div>
-        </Container>
-      </div>
+      <div className="od-banner-mesh position-relative od-profile-cover" />
 
       <Container>
         {/* Overlapping Profile Identity Card */}
@@ -413,7 +391,20 @@ export default function UserProfile() {
         {activeTab === "campaigns" && (
           <div>
             {createdCampaigns.length > 0 ? (
-              <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+              <>
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                  <div>
+                    <h2 className="h5 fw-bold mb-0">Your Fundraisers</h2>
+                    <p className="small text-muted mb-0">
+                      Manage, edit, or post updates to your campaigns.
+                    </p>
+                  </div>
+                  <Link to="/campaigns/create" className="btn btn-success btn-sm px-3 py-2">
+                    <i className="fa-solid fa-plus me-1" aria-hidden="true"></i>
+                    New Campaign
+                  </Link>
+                </div>
+                <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
                 {createdCampaigns.map((campaign) => {
                   const raised = Number(campaign.raised_amount || 0);
                   const goal = Number(campaign.goal_amount || 0);
@@ -482,6 +473,7 @@ export default function UserProfile() {
                   );
                 })}
               </div>
+              </>
             ) : (
               <div className="od-card p-5 text-center">
                 <div
@@ -856,15 +848,24 @@ export default function UserProfile() {
 
             <Col lg={4}>
               <div className="od-card p-4 mb-4">
-                <h3 className="h6 fw-bold mb-2">Account Security</h3>
+                <h3 className="h6 fw-bold mb-2">Account &amp; Session</h3>
                 <p className="small text-muted mb-3">
-                  Your account email is <strong>{userProfile?.user?.email}</strong>. Need to update
-                  your password?
+                  Signed in as <strong>{userProfile?.user?.email}</strong>.
                 </p>
-                <Link to="/reset-password" className="btn btn-outline-success btn-sm w-100">
-                  <i className="fa-solid fa-key me-2" aria-hidden="true"></i>
-                  Reset Password
-                </Link>
+                <div className="d-grid gap-2">
+                  <Link to="/reset-password" className="btn btn-outline-success btn-sm">
+                    <i className="fa-solid fa-key me-2" aria-hidden="true"></i>
+                    Reset Password
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="btn btn-outline-secondary btn-sm"
+                  >
+                    <i className="fa-solid fa-right-from-bracket me-2" aria-hidden="true"></i>
+                    Sign Out
+                  </button>
+                </div>
               </div>
 
               <div className="od-card od-danger-card p-4">
