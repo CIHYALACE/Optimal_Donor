@@ -2,6 +2,7 @@ from django.db import models
 from django.contrib.auth.models import AbstractUser , BaseUserManager
 from django.core.validators import RegexValidator
 from django.apps import apps
+from core.validators import validate_uploaded_image
 
 class CustomUserManager(BaseUserManager):
     def create_user(self, email, name, password=None, **extra_fields):
@@ -30,7 +31,12 @@ class CustomUser(AbstractUser):
                                         code='invalid_phone_number'
                                     )
                                 ])
-    picture = models.ImageField(upload_to='profile_pictures/', blank=True, null=True)
+    picture = models.ImageField(
+        upload_to='profile_pictures/',
+        blank=True,
+        null=True,
+        validators=[validate_uploaded_image],
+    )
     username = None
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['name']
@@ -50,7 +56,12 @@ class UserProfile(models.Model):
     bio = models.TextField(blank=True, null=True)
     location = models.CharField(max_length=100, blank=True, null=True)
     date_of_birth = models.DateField(blank=True, null=True)
-    picture = models.ImageField(upload_to='profile_pictures/', blank=True, null=True)
+    picture = models.ImageField(
+        upload_to='profile_pictures/',
+        blank=True,
+        null=True,
+        validators=[validate_uploaded_image],
+    )
     # facebook_profile = models.URLField(blank=True, null=True)  # New field
     # country = models.CharField(max_length=100, blank=True, null=True)  # New field
 

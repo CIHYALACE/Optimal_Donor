@@ -73,3 +73,21 @@ class UsersSecurityAndProfileTests(APITestCase):
         )
         self.assertIsNone(u1.phone_number)
         self.assertIsNone(u2.phone_number)
+
+    def test_logout_blacklists_refresh_token(self):
+        login = self.client.post(
+            "/auth/jwt/create/",
+            {"email": "alice@example.com", "password": "StrongPassword123!"},
+            format="json",
+        )
+        self.assertEqual(login.status_code, status.HTTP_200_OK)
+        access = login.data["access"]
+        refresh = login.data["refresh"]
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        logout = self.client.post("/auth/logout/", {"refresh": refresh}, format="json")
+        self.assertEqual(logout.status_code, status.HTTP_205_RESET_CONTENT)
+
+        # Blacklisted refresh token must be rejected
+        reuse = self.client.post("/auth/jwt/refresh/", {"refresh": refresh}, format="json")
+        self.assertEqual(reuse.status_code, status.HTTP_401_UNAUTHORIZED)

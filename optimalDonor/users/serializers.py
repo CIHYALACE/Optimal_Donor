@@ -1,6 +1,8 @@
+from decimal import Decimal
 from django.contrib.auth.password_validation import validate_password as django_validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from core.models import Campaign, Donation
@@ -10,11 +12,12 @@ from .models import CustomUser, UserProfile
 
 class CustomUserSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(read_only=True)
+    is_staff = serializers.BooleanField(read_only=True)
     password = serializers.CharField(write_only=True, required=True)
 
     class Meta:
         model = CustomUser
-        fields = ['id', 'email', 'name', 'phone_number', 'password']
+        fields = ['id', 'email', 'name', 'phone_number', 'is_staff', 'password']
 
     def validate_phone_number(self, value):
         return value or None
@@ -52,10 +55,11 @@ class UserProfileUserUpdateSerializer(serializers.ModelSerializer):
 
     id = serializers.IntegerField(read_only=True)
     email = serializers.EmailField(read_only=True)
+    is_staff = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = CustomUser
-        fields = ['id', 'email', 'name', 'phone_number']
+        fields = ['id', 'email', 'name', 'phone_number', 'is_staff']
 
     def validate_phone_number(self, value):
         return value or None
@@ -86,11 +90,13 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "created_campaigns",
         ]
 
-    def get_total_donations(self, obj):
+    @extend_schema_field(serializers.DecimalField(max_digits=12, decimal_places=2))
+    def get_total_donations(self, obj) -> Decimal:
         if hasattr(obj, 'annotated_total_donations') and obj.annotated_total_donations is not None:
             return obj.annotated_total_donations
-        return Donation.objects.filter(user=obj.user).aggregate(total=models.Sum('amount'))['total'] or 0
+        return Donation.objects.filter(user=obj.user).aggregate(total=models.Sum('amount'))['total'] or Decimal('0.00')
 
+    @extend_schema_field(CampaignSerializer(many=True))
     def get_donated_campaigns(self, obj):
         campaigns = (
             obj.get_donated_campaigns()
@@ -100,6 +106,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
         )
         return CampaignSerializer(campaigns, many=True, context=self.context).data
 
+    @extend_schema_field(CampaignSerializer(many=True))
     def get_created_campaigns(self, obj):
         request = self.context.get('request')
         qs = Campaign.objects.filter(owner=obj.user)
