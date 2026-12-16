@@ -1,5 +1,8 @@
+import { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { Container, Row, Col } from "react-bootstrap";
 import { Link } from "react-router-dom";
+import { fetchPlatformStats } from "../store/slices/campaignsSlice";
 
 const teamMembers = [
   {
@@ -37,13 +40,6 @@ const teamMembers = [
     image: "/Amr.jpeg",
     bio: "Amr expands donor engagement and supports campaign organizers with tools and guidance to reach their goals.",
   },
-  {
-    id: "6",
-    name: "Mona Ali",
-    title: "Supervisor",
-    image: "/Mona.jpeg",
-    bio: "A supportive and inspiring leader, always guiding with wisdom, patience, and professionalism. A true mentor who brings out the best in everyone.",
-  },
 ];
 
 const values = [
@@ -70,6 +66,15 @@ const values = [
 ];
 
 const AboutPage = () => {
+  const dispatch = useDispatch();
+  const { platformStats } = useSelector((state) => state.campaigns);
+
+  useEffect(() => {
+    if (!platformStats) {
+      dispatch(fetchPlatformStats());
+    }
+  }, [dispatch, platformStats]);
+
   return (
     <div>
       {/* Header */}
@@ -147,46 +152,74 @@ const AboutPage = () => {
           <h2 className="h2 fw-bold text-white mt-1 mb-4">Making a measurable difference</h2>
           <Row className="g-4 justify-content-center">
             <Col md={4}>
-              <div className="display-4 fw-bold text-white">$2.5M+</div>
+              <div className="display-4 fw-bold text-white">
+                ${Number(platformStats?.total_raised || 0).toLocaleString()}
+              </div>
               <p className="text-white-50 mb-0">Raised for meaningful causes</p>
             </Col>
             <Col md={4}>
-              <div className="display-4 fw-bold text-white">500+</div>
-              <p className="text-white-50 mb-0">Successful campaigns funded</p>
+              <div className="display-4 fw-bold text-white">
+                {platformStats?.total_campaigns ?? 0}
+              </div>
+              <p className="text-white-50 mb-0">Published campaigns</p>
             </Col>
             <Col md={4}>
-              <div className="display-4 fw-bold text-white">10,000+</div>
-              <p className="text-white-50 mb-0">Generous donors worldwide</p>
+              <div className="display-4 fw-bold text-white">
+                {platformStats?.total_donors ?? 0}
+              </div>
+              <p className="text-white-50 mb-0">Community donors</p>
             </Col>
           </Row>
         </section>
 
         {/* Team */}
         <section className="mb-5">
-          <div className="text-center mb-4">
-            <span className="od-section-kicker d-block mb-1">The People</span>
-            <h2 className="h2 fw-bold">Meet Our Team</h2>
+          <div className="text-center mb-5">
+            <span className="od-section-kicker d-block mb-1">The People Behind the Mission</span>
+            <h2 className="h2 fw-bold mb-2">Meet Our Team</h2>
+            <p className="text-muted mx-auto mb-0" style={{ maxWidth: "540px" }}>
+              The engineers, operators, and community builders working together to make transparent
+              crowdfunding effortless.
+            </p>
           </div>
-          <Row className="g-4">
+
+          <Row className="g-4 justify-content-center">
             {teamMembers.map((member) => (
-              <Col md={6} lg={4} key={member.id}>
-                <div className="od-card h-100 p-4 text-center hover-lift">
-                  <img
-                    src={member.image}
-                    alt={member.name}
-                    className="rounded-circle mb-3 mx-auto"
+              <Col sm={6} lg={4} key={member.id}>
+                <div className="od-card h-100 p-4 text-center hover-lift d-flex flex-column align-items-center">
+                  <div
+                    className="rounded-circle p-1 mb-3"
                     style={{
-                      width: "108px",
-                      height: "108px",
-                      objectFit: "cover",
-                      border: "4px solid var(--brand-50)",
+                      background: "linear-gradient(135deg, var(--brand-500), var(--accent-teal))",
                     }}
-                  />
-                  <h3 className="h5 fw-bold mb-1">{member.name}</h3>
-                  <div className="small fw-semibold mb-3" style={{ color: "var(--brand-600)" }}>
-                    {member.title}
+                  >
+                    <img
+                      src={member.image}
+                      alt={member.name}
+                      className="rounded-circle d-block"
+                      style={{
+                        width: "104px",
+                        height: "104px",
+                        objectFit: "cover",
+                        border: "3px solid var(--bg-surface)",
+                      }}
+                    />
                   </div>
-                  <p className="small text-muted mb-0">{member.bio}</p>
+                  <h3 className="h5 fw-bold mb-2">{member.name}</h3>
+                  <span
+                    className="badge rounded-pill px-3 py-1 mb-3"
+                    style={{
+                      background: "var(--brand-50)",
+                      color: "var(--brand-700)",
+                      fontSize: "0.76rem",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {member.title}
+                  </span>
+                  <p className="small text-muted mb-0" style={{ lineHeight: 1.65 }}>
+                    {member.bio}
+                  </p>
                 </div>
               </Col>
             ))}
