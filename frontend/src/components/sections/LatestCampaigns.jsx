@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchLatestCampaigns } from "../../store/slices/latestCampaignsSlice";
 import FeaturedCampaignCard from "../cards/FeaturedCampaignCard";
+import { CampaignCardSkeletonGrid } from "../ui/SkeletonLoaders";
 import { formatApiError } from "../../utils/formatError";
 import { getCampaignImage } from "../../utils/media";
 
@@ -17,11 +18,11 @@ export default function LatestCampaigns() {
 
   if (loading && latestCampaigns.length === 0) {
     return (
-      <div className="container text-center py-5">
-        <div className="spinner-border text-success" role="status">
-          <span className="visually-hidden">Loading latest campaigns...</span>
+      <section className="py-5">
+        <div className="container">
+          <CampaignCardSkeletonGrid count={3} />
         </div>
-      </div>
+      </section>
     );
   }
 

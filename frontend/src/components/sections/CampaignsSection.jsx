@@ -18,6 +18,7 @@ export default function CampaignsSection({ name, campaigns = [] }) {
         {campaigns.map((campaign) => (
           <div className="col" key={campaign.id}>
             <CampaignListCard
+              id={campaign.id}
               image={getCampaignImage(campaign)}
               title={campaign.title}
               description={campaign.description}
@@ -27,6 +28,7 @@ export default function CampaignsSection({ name, campaigns = [] }) {
               category={campaign.category?.name}
               status={campaign.status}
               rating={campaign.average_rating}
+              isBookmarked={Boolean(campaign.is_bookmarked)}
             />
           </div>
         ))}

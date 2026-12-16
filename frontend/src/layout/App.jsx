@@ -17,6 +17,7 @@ const CampaignCreationPage = lazy(() => import("../pages/CampaignCreationPage"))
 const Activate = lazy(() => import("../pages/Activate"));
 const ResetPassword = lazy(() => import("../pages/ResetPassword"));
 const ResetPasswordConfirm = lazy(() => import("../pages/ResetPasswordConfirm"));
+const AdminDashboardPage = lazy(() => import("../pages/AdminDashboardPage"));
 const NotFoundPage = lazy(() => import("../pages/NotFoundPage"));
 
 function PageLoader() {
@@ -76,6 +77,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <CampaignCreationPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin-panel"
+            element={
+              <ProtectedRoute>
+                <AdminDashboardPage />
               </ProtectedRoute>
             }
           />

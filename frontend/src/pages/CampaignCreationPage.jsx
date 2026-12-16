@@ -6,13 +6,14 @@ import {
   updateCampaign,
   fetchCampaignById,
   uploadCampaignImage,
+  deleteCampaignImage,
   clearCampaignError,
 } from "../store/slices/campaignsSlice";
 import { fetchCategories } from "../store/slices/categoriesSlice";
 import { fetchTags, createTag } from "../store/slices/tagsSlice";
 import ProgressBar from "../components/ui/ProgressBar";
 import { formatApiError } from "../utils/formatError";
-import { FALLBACK_CAMPAIGN_IMAGE, getCampaignImage } from "../utils/media";
+import { FALLBACK_CAMPAIGN_IMAGE, getCampaignImage, getMediaUrl } from "../utils/media";
 import { useFeedback } from "../components/ui/FeedbackProvider";
 
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
@@ -25,7 +26,7 @@ export default function CampaignCreationPage() {
 
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { toast } = useFeedback();
+  const { toast, confirm } = useFeedback();
 
   const { currentCampaign, loading, error } = useSelector((state) => state.campaigns);
   const { user } = useSelector((state) => state.auth);
@@ -144,6 +145,24 @@ export default function CampaignCreationPage() {
       ...prev,
       images: prev.images.filter((_, idx) => idx !== idxToRemove),
     }));
+  };
+
+  const handleDeleteExistingImage = async (imageId) => {
+    const ok = await confirm({
+      title: "Remove campaign photo?",
+      message: "This image will be permanently deleted from your campaign.",
+      confirmText: "Remove",
+      cancelText: "Keep",
+      variant: "danger",
+    });
+    if (!ok) return;
+
+    try {
+      await dispatch(deleteCampaignImage({ campaignId: id, imageId })).unwrap();
+      toast.success("Photo removed");
+    } catch (err) {
+      toast.error("Delete failed", formatApiError(err, "Could not delete image."));
+    }
   };
 
   const validateForm = () => {
@@ -428,6 +447,45 @@ export default function CampaignCreationPage() {
                   </button>
                 </div>
               </div>
+
+              {/* Existing Photos Management (Edit Mode) */}
+              {isEditMode && currentCampaign?.images?.length > 0 && (
+                <div className="mb-4">
+                  <span className="form-label d-block mb-2">
+                    Current Photos ({currentCampaign.images.length})
+                  </span>
+                  <div className="d-flex flex-wrap gap-2">
+                    {currentCampaign.images.map((img, idx) => (
+                      <div
+                        key={img.id}
+                        className="position-relative rounded-3 overflow-hidden border"
+                        style={{ width: "96px", height: "72px" }}
+                      >
+                        <img
+                          src={getMediaUrl(img.image)}
+                          alt={`Campaign photo ${idx + 1}`}
+                          className="w-100 h-100 object-fit-cover"
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Delete existing photo ${idx + 1}`}
+                          onClick={() => handleDeleteExistingImage(img.id)}
+                          className="position-absolute top-0 end-0 m-1 border-0 rounded-circle d-flex align-items-center justify-content-center"
+                          style={{
+                            width: "24px",
+                            height: "24px",
+                            background: "rgba(220,38,38,0.9)",
+                            color: "#fff",
+                            fontSize: "0.7rem",
+                          }}
+                        >
+                          <i className="fa-solid fa-trash" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Interactive Multi-Image Dropzone */}
               <div className="mb-4">

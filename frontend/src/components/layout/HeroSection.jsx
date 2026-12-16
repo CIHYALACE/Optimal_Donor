@@ -1,4 +1,7 @@
+import { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
+import { fetchPlatformStats } from "../../store/slices/campaignsSlice";
 
 const HERO_CATEGORIES = [
   { label: "Medical", icon: "fa-solid fa-heart-pulse", img: "/hero_midical.jpg", to: "/campaigns?search=Medical" },
@@ -10,6 +13,18 @@ const HERO_CATEGORIES = [
 ];
 
 export default function HeroSection() {
+  const dispatch = useDispatch();
+  const { platformStats } = useSelector((state) => state.campaigns);
+
+  useEffect(() => {
+    if (!platformStats) {
+      dispatch(fetchPlatformStats());
+    }
+  }, [dispatch, platformStats]);
+
+  const totalRaised = platformStats ? `$${Number(platformStats.total_raised || 0).toLocaleString()}` : "—";
+  const totalCampaigns = platformStats ? platformStats.total_campaigns.toLocaleString() : "—";
+  const totalDonors = platformStats ? platformStats.total_donors.toLocaleString() : "—";
   return (
     <section className="od-hero">
       <div className="container">
@@ -42,22 +57,22 @@ export default function HeroSection() {
 
             <div className="row g-3 text-center text-lg-start pt-2 border-top" style={{ borderColor: "var(--border-subtle)" }}>
               <div className="col-4">
-                <div className="fs-4 fw-bold display-font" style={{ color: "var(--brand-950)" }}>
-                  $2.5M+
+                <div className="fs-4 fw-bold display-font" style={{ color: "var(--text-primary)" }}>
+                  {totalRaised}
                 </div>
                 <small className="text-muted">Funds raised</small>
               </div>
               <div className="col-4">
-                <div className="fs-4 fw-bold display-font" style={{ color: "var(--brand-950)" }}>
-                  500+
+                <div className="fs-4 fw-bold display-font" style={{ color: "var(--text-primary)" }}>
+                  {totalCampaigns}
                 </div>
-                <small className="text-muted">Active causes</small>
+                <small className="text-muted">Published causes</small>
               </div>
               <div className="col-4">
-                <div className="fs-4 fw-bold display-font" style={{ color: "var(--brand-950)" }}>
-                  10k+
+                <div className="fs-4 fw-bold display-font" style={{ color: "var(--text-primary)" }}>
+                  {totalDonors}
                 </div>
-                <small className="text-muted">Kind donors</small>
+                <small className="text-muted">Community donors</small>
               </div>
             </div>
           </div>

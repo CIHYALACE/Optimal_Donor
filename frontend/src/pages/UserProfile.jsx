@@ -9,8 +9,13 @@ import {
 } from "../store/slices/usersSlice";
 import { logoutUser, loadUser } from "../store/slices/authSlice";
 import { fetchUserDonations } from "../store/slices/donationsSlice";
+import {
+  fetchBookmarkedCampaigns,
+  toggleCampaignBookmark,
+} from "../store/slices/campaignsSlice";
 import { Container, Row, Col, Button } from "react-bootstrap";
 import { useFeedback } from "../components/ui/FeedbackProvider";
+import { ProfileSkeleton } from "../components/ui/SkeletonLoaders";
 import { formatApiError } from "../utils/formatError";
 import {
   FALLBACK_AVATAR_IMAGE,
@@ -30,6 +35,7 @@ export default function UserProfile() {
 
   const { userProfile, loading, saving, error } = useSelector((state) => state.users);
   const { userDonations, loading: donationsLoading } = useSelector((state) => state.donations);
+  const { bookmarks } = useSelector((state) => state.campaigns);
 
   const [activeTab, setActiveTab] = useState("campaigns");
   const [formData, setFormData] = useState({
@@ -46,6 +52,7 @@ export default function UserProfile() {
   useEffect(() => {
     dispatch(fetchMyProfile());
     dispatch(fetchUserDonations());
+    dispatch(fetchBookmarkedCampaigns());
   }, [dispatch]);
 
   useEffect(() => {
@@ -153,19 +160,7 @@ export default function UserProfile() {
   };
 
   if (loading && !userProfile) {
-    return (
-      <Container
-        className="d-flex justify-content-center align-items-center"
-        style={{ minHeight: "65vh" }}
-      >
-        <div className="text-center">
-          <div className="spinner-border text-success" role="status">
-            <span className="visually-hidden">Loading...</span>
-          </div>
-          <p className="mt-3 text-muted small">Loading your dashboard...</p>
-        </div>
-      </Container>
-    );
+    return <ProfileSkeleton />;
   }
 
   if (error && !userProfile) {
@@ -239,9 +234,9 @@ export default function UserProfile() {
                   marginTop: "-44px",
                   borderRadius: "28px",
                   overflow: "hidden",
-                  border: "4px solid #ffffff",
+                  border: "4px solid var(--bg-surface)",
                   boxShadow: "var(--shadow-md)",
-                  background: "#ffffff",
+                  background: "var(--bg-surface)",
                 }}
               >
                 <img
@@ -325,10 +320,7 @@ export default function UserProfile() {
         <Row className="g-3 mb-4">
           <Col xs={6} lg={3}>
             <div className="od-kpi-card h-100 d-flex align-items-center gap-3">
-              <span
-                className="od-kpi-icon"
-                style={{ background: "var(--brand-50)", color: "var(--brand-600)" }}
-              >
+              <span className="od-kpi-icon od-kpi-emerald">
                 <i className="fa-solid fa-hand-holding-dollar" aria-hidden="true"></i>
               </span>
               <div>
@@ -342,10 +334,7 @@ export default function UserProfile() {
 
           <Col xs={6} lg={3}>
             <div className="od-kpi-card h-100 d-flex align-items-center gap-3">
-              <span
-                className="od-kpi-icon"
-                style={{ background: "#e0f2fe", color: "#0284c7" }}
-              >
+              <span className="od-kpi-icon od-kpi-blue">
                 <i className="fa-solid fa-bullhorn" aria-hidden="true"></i>
               </span>
               <div>
@@ -360,10 +349,7 @@ export default function UserProfile() {
 
           <Col xs={6} lg={3}>
             <div className="od-kpi-card h-100 d-flex align-items-center gap-3">
-              <span
-                className="od-kpi-icon"
-                style={{ background: "#fef3c7", color: "#d97706" }}
-              >
+              <span className="od-kpi-icon od-kpi-amber">
                 <i className="fa-solid fa-chart-line" aria-hidden="true"></i>
               </span>
               <div>
@@ -375,10 +361,7 @@ export default function UserProfile() {
 
           <Col xs={6} lg={3}>
             <div className="od-kpi-card h-100 d-flex align-items-center gap-3">
-              <span
-                className="od-kpi-icon"
-                style={{ background: "#f3e8ff", color: "#7c3aed" }}
-              >
+              <span className="od-kpi-icon od-kpi-purple">
                 <i className="fa-solid fa-heart" aria-hidden="true"></i>
               </span>
               <div>
@@ -414,6 +397,18 @@ export default function UserProfile() {
               <i className="fa-solid fa-receipt" aria-hidden="true"></i>
               <span>Donation History</span>
               <span className="od-tab-count">{userDonations.length}</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "saved"}
+              className={`od-segmented-btn ${activeTab === "saved" ? "active" : ""}`}
+              onClick={() => setActiveTab("saved")}
+            >
+              <i className="fa-solid fa-bookmark" aria-hidden="true"></i>
+              <span>Saved Causes</span>
+              <span className="od-tab-count">{bookmarks.length}</span>
             </button>
 
             <button
@@ -622,7 +617,90 @@ export default function UserProfile() {
           </div>
         )}
 
-        {/* TAB 3: Inline Modern Profile Settings + Danger Zone */}
+        {/* TAB 3: Saved / Bookmarked Causes */}
+        {activeTab === "saved" && (
+          <div>
+            {bookmarks.length > 0 ? (
+              <div className="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+                {bookmarks.map(({ id: bookmarkId, campaign }) => {
+                  if (!campaign) return null;
+                  const raised = Number(campaign.raised_amount || 0);
+                  const goal = Number(campaign.goal_amount || 0);
+                  return (
+                    <div key={bookmarkId} className="col">
+                      <div className="od-card card h-100 hover-lift">
+                        <div className="od-card-img-wrap" style={{ height: "180px" }}>
+                          <img
+                            src={getCampaignImage(campaign)}
+                            alt={campaign.title}
+                            className="w-100 h-100 object-fit-cover"
+                          />
+                          {campaign.category?.name && (
+                            <span className="od-glass-pill-light text-capitalize position-absolute top-0 start-0 m-3">
+                              {campaign.category.name}
+                            </span>
+                          )}
+                        </div>
+                        <div className="card-body p-4 d-flex flex-column">
+                          <h3 className="h5 fw-bold mb-2 line-clamp-2">{campaign.title}</h3>
+                          <p className="small text-muted line-clamp-2 mb-3">
+                            {campaign.description}
+                          </p>
+                          <div className="mt-auto">
+                            <ProgressBar currentAmount={raised} totalAmount={goal} />
+                            <div className="d-flex justify-content-between small text-muted mt-2 mb-3">
+                              <span className="fw-semibold" style={{ color: "var(--brand-600)" }}>
+                                ${raised.toLocaleString()} raised
+                              </span>
+                              <span>Goal ${goal.toLocaleString()}</span>
+                            </div>
+                            <div className="d-flex gap-2">
+                              <Link
+                                to={`/campaigns/${campaign.id}`}
+                                className="btn btn-success btn-sm flex-grow-1 py-2"
+                              >
+                                Donate Now
+                              </Link>
+                              <button
+                                type="button"
+                                className="btn btn-outline-secondary btn-sm px-3"
+                                aria-label="Remove bookmark"
+                                onClick={async () => {
+                                  await dispatch(toggleCampaignBookmark(campaign.id));
+                                  toast.info("Removed from saved causes");
+                                }}
+                              >
+                                <i className="fa-solid fa-bookmark" aria-hidden="true"></i>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="od-card p-5 text-center">
+                <div
+                  className="rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                  style={{ width: "60px", height: "60px", background: "var(--brand-50)", color: "var(--brand-600)" }}
+                >
+                  <i className="fa-regular fa-bookmark fs-4" aria-hidden="true"></i>
+                </div>
+                <h5 className="fw-bold mb-2">No saved campaigns yet</h5>
+                <p className="text-muted small mb-4">
+                  Bookmark campaigns you want to follow or support later.
+                </p>
+                <Link to="/campaigns" className="btn btn-success px-4">
+                  Browse Campaigns
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: Inline Modern Profile Settings + Danger Zone */}
         {activeTab === "settings" && (
           <Row className="g-4">
             <Col lg={8}>
@@ -661,7 +739,7 @@ export default function UserProfile() {
                         style={{
                           width: "76px",
                           height: "76px",
-                          border: "3px solid #ffffff",
+                          border: "3px solid var(--bg-surface)",
                           boxShadow: "var(--shadow-sm)",
                         }}
                       />
@@ -804,10 +882,7 @@ export default function UserProfile() {
                 </Link>
               </div>
 
-              <div
-                className="od-card p-4"
-                style={{ borderColor: "rgba(220, 53, 69, 0.25)", background: "#fffafa" }}
-              >
+              <div className="od-card od-danger-card p-4">
                 <h3 className="h6 fw-bold text-danger mb-2">Danger Zone</h3>
                 <p className="small text-muted mb-3">
                   Permanently remove your account, campaigns, and profile data. This cannot be

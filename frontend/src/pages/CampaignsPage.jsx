@@ -6,6 +6,7 @@ import CampaignsSection from "../components/sections/CampaignsSection";
 import { fetchCampaigns } from "../store/slices/campaignsSlice";
 import { fetchCategories } from "../store/slices/categoriesSlice";
 import { fetchTags } from "../store/slices/tagsSlice";
+import { CampaignCardSkeletonGrid } from "../components/ui/SkeletonLoaders";
 import { formatApiError } from "../utils/formatError";
 
 const PAGE_SIZE = 12;
@@ -240,20 +241,17 @@ export default function CampaignsPage() {
         {/* Results summary */}
         <div className="d-flex justify-content-between align-items-center mb-3">
           <span className="small text-muted fw-medium">
-            Showing <strong className="text-dark">{campaigns.length}</strong> of{" "}
-            <strong className="text-dark">{pagination?.count ?? campaigns.length}</strong> campaign
+            Showing <strong style={{ color: "var(--text-primary)" }}>{campaigns.length}</strong> of{" "}
+            <strong style={{ color: "var(--text-primary)" }}>
+              {pagination?.count ?? campaigns.length}
+            </strong>{" "}
+            campaign
             {(pagination?.count ?? campaigns.length) === 1 ? "" : "s"}
             {search ? ` for "${search}"` : ""}
           </span>
         </div>
 
-        {loading && (
-          <div className="text-center py-5">
-            <div className="spinner-border text-success" role="status">
-              <span className="visually-hidden">Loading campaigns...</span>
-            </div>
-          </div>
-        )}
+        {loading && <CampaignCardSkeletonGrid count={6} />}
 
         {error && (
           <div className="alert alert-danger rounded-4" role="alert">
@@ -286,7 +284,7 @@ export default function CampaignsPage() {
         {/* Pagination */}
         {totalPages > 1 && (
           <nav aria-label="Campaigns pagination" className="mt-5 d-flex justify-content-center">
-            <div className="d-inline-flex align-items-center gap-2 bg-white px-3 py-2 rounded-pill shadow-sm border">
+            <div className="od-card d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill">
               <button
                 type="button"
                 className="btn btn-sm btn-outline-success"

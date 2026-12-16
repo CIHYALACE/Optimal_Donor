@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import CampaignSliderCard from "../cards/CampaignSliderCard";
+import { CampaignCardSkeletonGrid } from "../ui/SkeletonLoaders";
 import { formatApiError } from "../../utils/formatError";
 import { getCampaignImage } from "../../utils/media";
 import "../../style/Slider.css";
@@ -11,11 +12,11 @@ export default function Slider() {
 
   if (loading && campaigns.length === 0) {
     return (
-      <div className="text-center py-5">
-        <div className="spinner-border text-success" role="status">
-          <span className="visually-hidden">Loading campaigns...</span>
+      <section className="od-showcase-section">
+        <div className="container">
+          <CampaignCardSkeletonGrid count={3} />
         </div>
-      </div>
+      </section>
     );
   }
 

@@ -54,9 +54,13 @@ export const updateCampaign = createAsyncThunk(
 
 export const donateToCampaign = createAsyncThunk(
   "campaigns/donateToCampaign",
-  async ({ campaignId, amount }, { rejectWithValue }) => {
+  async ({ campaignId, amount, message = "", is_anonymous = false }, { rejectWithValue }) => {
     try {
-      const response = await apiClient.post(`${API_URL}${campaignId}/donate/`, { amount });
+      const response = await apiClient.post(`${API_URL}${campaignId}/donate/`, {
+        amount,
+        message,
+        is_anonymous,
+      });
       return { campaignId: Number(campaignId), ...response.data };
     } catch (error) {
       return rejectWithValue(error.response?.data || "Failed to process donation");
@@ -88,6 +92,18 @@ export const fetchCampaignDonors = createAsyncThunk(
   }
 );
 
+export const fetchRecentDonations = createAsyncThunk(
+  "campaigns/fetchRecentDonations",
+  async (campaignId, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.get(`${API_URL}${campaignId}/recent-donations/`);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to fetch recent donations");
+    }
+  }
+);
+
 export const deleteCampaign = createAsyncThunk(
   "campaigns/deleteCampaign",
   async (campaignId, { rejectWithValue }) => {
@@ -107,7 +123,6 @@ export const uploadCampaignImage = createAsyncThunk(
       const formData = new FormData();
       formData.append("image", imageData);
       formData.append("campaign", campaignId);
-
       const response = await apiClient.post(`${ENDPOINTS.CAMPAIGN_IMAGES}/`, formData);
       return response.data;
     } catch (error) {
@@ -116,13 +131,115 @@ export const uploadCampaignImage = createAsyncThunk(
   }
 );
 
+export const deleteCampaignImage = createAsyncThunk(
+  "campaigns/deleteCampaignImage",
+  async ({ campaignId, imageId }, { rejectWithValue }) => {
+    try {
+      await apiClient.delete(`${API_URL}${campaignId}/images/${imageId}/`);
+      return { campaignId: Number(campaignId), imageId: Number(imageId) };
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to remove image");
+    }
+  }
+);
+
+export const toggleCampaignBookmark = createAsyncThunk(
+  "campaigns/toggleCampaignBookmark",
+  async (campaignId, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.post(`${API_URL}${campaignId}/bookmark/`);
+      return { campaignId: Number(campaignId), bookmarked: response.data.bookmarked };
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to update bookmark");
+    }
+  }
+);
+
+export const fetchBookmarkedCampaigns = createAsyncThunk(
+  "campaigns/fetchBookmarkedCampaigns",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.get(`${ENDPOINTS.BOOKMARKS}/`);
+      return Array.isArray(response.data) ? response.data : response.data?.results || [];
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to fetch bookmarks");
+    }
+  }
+);
+
+export const toggleCampaignFeatured = createAsyncThunk(
+  "campaigns/toggleCampaignFeatured",
+  async (campaignId, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.post(`${API_URL}${campaignId}/toggle-featured/`);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to update featured status");
+    }
+  }
+);
+
+export const fetchCampaignUpdates = createAsyncThunk(
+  "campaigns/fetchCampaignUpdates",
+  async (campaignId, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.get(`${ENDPOINTS.CAMPAIGN_UPDATES}/`, {
+        params: { campaign: campaignId },
+      });
+      return Array.isArray(response.data) ? response.data : response.data?.results || [];
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to fetch updates");
+    }
+  }
+);
+
+export const createCampaignUpdate = createAsyncThunk(
+  "campaigns/createCampaignUpdate",
+  async (updateData, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.post(`${ENDPOINTS.CAMPAIGN_UPDATES}/`, updateData);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to publish update");
+    }
+  }
+);
+
+export const deleteCampaignUpdate = createAsyncThunk(
+  "campaigns/deleteCampaignUpdate",
+  async (updateId, { rejectWithValue }) => {
+    try {
+      await apiClient.delete(`${ENDPOINTS.CAMPAIGN_UPDATES}/${updateId}/`);
+      return Number(updateId);
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to delete update");
+    }
+  }
+);
+
+export const fetchPlatformStats = createAsyncThunk(
+  "campaigns/fetchPlatformStats",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await apiClient.get(ENDPOINTS.STATS);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data || "Failed to load stats");
+    }
+  }
+);
+
 const campaignsSlice = createSlice({
   name: "campaigns",
   initialState: {
     campaigns: [],
+    bookmarks: [],
     pagination: { count: 0, next: null, previous: null },
     currentCampaign: null,
     donors: [],
+    recentDonations: [],
+    updates: [],
+    platformStats: null,
     loading: false,
     donating: false,
     error: null,
@@ -138,6 +255,8 @@ const campaignsSlice = createSlice({
     clearCurrentCampaign: (state) => {
       state.currentCampaign = null;
       state.donors = [];
+      state.recentDonations = [];
+      state.updates = [];
     },
   },
   extraReducers: (builder) => {
@@ -239,10 +358,6 @@ const campaignsSlice = createSlice({
         state.error = action.payload;
       })
 
-      .addCase(cancelCampaign.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
       .addCase(cancelCampaign.fulfilled, (state, action) => {
         state.loading = false;
         state.currentCampaign = action.payload;
@@ -250,19 +365,15 @@ const campaignsSlice = createSlice({
           c.id === action.payload.id ? action.payload : c
         );
       })
-      .addCase(cancelCampaign.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
-      })
 
       .addCase(fetchCampaignDonors.fulfilled, (state, action) => {
         state.donors = Array.isArray(action.payload) ? action.payload : [];
       })
 
-      .addCase(deleteCampaign.pending, (state) => {
-        state.loading = true;
-        state.error = null;
+      .addCase(fetchRecentDonations.fulfilled, (state, action) => {
+        state.recentDonations = Array.isArray(action.payload) ? action.payload : [];
       })
+
       .addCase(deleteCampaign.fulfilled, (state, action) => {
         state.loading = false;
         state.campaigns = state.campaigns.filter((c) => c.id !== action.payload);
@@ -271,25 +382,60 @@ const campaignsSlice = createSlice({
         }
         state.success = true;
       })
-      .addCase(deleteCampaign.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
-      })
 
-      .addCase(uploadCampaignImage.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
       .addCase(uploadCampaignImage.fulfilled, (state, action) => {
         state.loading = false;
         if (state.currentCampaign && state.currentCampaign.id === action.payload.campaign) {
           state.currentCampaign.images = [...(state.currentCampaign.images || []), action.payload];
         }
-        state.success = true;
       })
-      .addCase(uploadCampaignImage.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
+
+      .addCase(deleteCampaignImage.fulfilled, (state, action) => {
+        if (state.currentCampaign && state.currentCampaign.id === action.payload.campaignId) {
+          state.currentCampaign.images = (state.currentCampaign.images || []).filter(
+            (img) => img.id !== action.payload.imageId
+          );
+        }
+      })
+
+      .addCase(toggleCampaignBookmark.fulfilled, (state, action) => {
+        const { campaignId, bookmarked } = action.payload;
+        if (state.currentCampaign && state.currentCampaign.id === campaignId) {
+          state.currentCampaign.is_bookmarked = bookmarked;
+        }
+        state.campaigns = state.campaigns.map((c) =>
+          c.id === campaignId ? { ...c, is_bookmarked: bookmarked } : c
+        );
+        if (!bookmarked) {
+          state.bookmarks = state.bookmarks.filter((b) => b.campaign?.id !== campaignId);
+        }
+      })
+
+      .addCase(fetchBookmarkedCampaigns.fulfilled, (state, action) => {
+        state.bookmarks = action.payload;
+      })
+
+      .addCase(toggleCampaignFeatured.fulfilled, (state, action) => {
+        state.campaigns = state.campaigns.map((c) =>
+          c.id === action.payload.id ? action.payload : c
+        );
+        if (state.currentCampaign && state.currentCampaign.id === action.payload.id) {
+          state.currentCampaign = action.payload;
+        }
+      })
+
+      .addCase(fetchCampaignUpdates.fulfilled, (state, action) => {
+        state.updates = action.payload;
+      })
+      .addCase(createCampaignUpdate.fulfilled, (state, action) => {
+        state.updates = [action.payload, ...state.updates];
+      })
+      .addCase(deleteCampaignUpdate.fulfilled, (state, action) => {
+        state.updates = state.updates.filter((u) => u.id !== action.payload);
+      })
+
+      .addCase(fetchPlatformStats.fulfilled, (state, action) => {
+        state.platformStats = action.payload;
       });
   },
 });

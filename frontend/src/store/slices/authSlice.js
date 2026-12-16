@@ -54,6 +54,14 @@ export const registerUser = createAsyncThunk(
 export const logoutUser = createAsyncThunk(
   "auth/logoutUser",
   async () => {
+    const refresh = sessionStorage.getItem("refreshToken");
+    if (refresh) {
+      try {
+        await apiClient.post(ENDPOINTS.AUTH.LOGOUT, { refresh });
+      } catch {
+        // Proceed with local token cleanup even if token was already expired/blacklisted
+      }
+    }
     sessionStorage.removeItem("accessToken");
     sessionStorage.removeItem("refreshToken");
     return null;
