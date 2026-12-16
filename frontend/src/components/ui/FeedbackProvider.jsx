@@ -5,27 +5,23 @@ const FeedbackContext = createContext(null);
 const VARIANT_META = {
   success: {
     icon: "fa-solid fa-circle-check",
-    bg: "#ecfdf5",
-    color: "#059669",
-    border: "rgba(5, 150, 105, 0.22)",
+    cls: "od-variant-success",
+    border: "rgba(16, 185, 129, 0.28)",
   },
   error: {
     icon: "fa-solid fa-circle-exclamation",
-    bg: "#fef2f2",
-    color: "#dc2626",
-    border: "rgba(220, 38, 38, 0.22)",
+    cls: "od-variant-error",
+    border: "rgba(239, 68, 68, 0.28)",
   },
   warning: {
     icon: "fa-solid fa-triangle-exclamation",
-    bg: "#fffbeb",
-    color: "#d97706",
-    border: "rgba(217, 119, 6, 0.24)",
+    cls: "od-variant-warning",
+    border: "rgba(245, 158, 11, 0.28)",
   },
   info: {
     icon: "fa-solid fa-circle-info",
-    bg: "#f0fdfa",
-    color: "#0d9488",
-    border: "rgba(13, 148, 136, 0.24)",
+    cls: "od-variant-info",
+    border: "rgba(20, 184, 166, 0.28)",
   },
 };
 
@@ -117,10 +113,7 @@ export function FeedbackProvider({ children }) {
               style={{ borderColor: meta.border }}
               role="status"
             >
-              <span
-                className="od-toast-icon"
-                style={{ background: meta.bg, color: meta.color }}
-              >
+              <span className={`od-toast-icon ${meta.cls}`}>
                 <i className={meta.icon} aria-hidden="true"></i>
               </span>
               <div className="flex-grow-1 min-w-0">
@@ -156,10 +149,7 @@ export function FeedbackProvider({ children }) {
           onClick={() => handleConfirmChoice(false)}
         >
           <div className="od-dialog-card" onClick={(e) => e.stopPropagation()}>
-            <div
-              className="od-dialog-icon mx-auto mb-3"
-              style={{ background: confirmMeta.bg, color: confirmMeta.color }}
-            >
+            <div className={`od-dialog-icon mx-auto mb-3 ${confirmMeta.cls}`}>
               <i className={confirmMeta.icon} aria-hidden="true"></i>
             </div>
             <h3 id="od-confirm-title" className="h5 fw-bold text-center mb-2">

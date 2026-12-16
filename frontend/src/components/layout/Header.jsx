@@ -4,9 +4,11 @@ import Nav from "react-bootstrap/Nav";
 import Navbar from "react-bootstrap/Navbar";
 import { useSelector } from "react-redux";
 import { useState } from "react";
+import { useTheme } from "../ui/ThemeProvider";
 
 export default function Header() {
   const { isAuthenticated, user } = useSelector((state) => state.auth);
+  const { isDark, toggleTheme } = useTheme();
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
 
@@ -39,12 +41,21 @@ export default function Header() {
               className="object-fit-contain"
             />
           </span>
-          <span className="fw-bold fs-5 display-font" style={{ color: "var(--brand-950)" }}>
-            Optimal<span style={{ color: "var(--brand-600)" }}>Donor</span>
+          <span className="fw-bold fs-5 display-font" style={{ color: "var(--text-primary)" }}>
+            Optimal<span style={{ color: "var(--brand-500)" }}>Donor</span>
           </span>
         </Navbar.Brand>
 
         <div className="d-flex align-items-center gap-2 d-lg-none">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="od-search-icon-btn"
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            title={isDark ? "Light mode" : "Dark mode"}
+          >
+            <i className={isDark ? "fa-solid fa-sun" : "fa-solid fa-moon"} aria-hidden="true"></i>
+          </button>
           <Link
             to={isAuthenticated ? "/profile" : "/login"}
             className="btn btn-sm btn-outline-success"
@@ -66,12 +77,15 @@ export default function Header() {
             <Nav.Link as={NavLink} to="/about" className="od-nav-link">
               About
             </Nav.Link>
-            <Nav.Link href="#contact-section" className="od-nav-link">
-              Contact
-            </Nav.Link>
+            {user?.is_staff && (
+              <Nav.Link as={NavLink} to="/admin-panel" className="od-nav-link">
+                <i className="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>
+                Moderation
+              </Nav.Link>
+            )}
           </Nav>
 
-          <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 gap-lg-3 mt-3 mt-lg-0">
+          <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 gap-lg-2 mt-3 mt-lg-0">
             <form className="od-search-pill" onSubmit={handleSearch} role="search">
               <button
                 type="submit"
@@ -100,6 +114,17 @@ export default function Header() {
               )}
             </form>
 
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="od-search-icon-btn d-none d-lg-inline-flex border"
+              style={{ width: "36px", height: "36px", borderColor: "var(--border-subtle)" }}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              <i className={isDark ? "fa-solid fa-sun text-warning" : "fa-solid fa-moon"} aria-hidden="true"></i>
+            </button>
+
             <Link to="/campaigns/create" className="btn btn-success btn-sm px-3 py-2">
               <i className="fa-solid fa-plus me-1" aria-hidden="true"></i>
               Start a Campaign
@@ -111,7 +136,7 @@ export default function Header() {
                 className="d-none d-lg-inline-flex align-items-center gap-2 text-decoration-none ps-1 pe-3 py-1 rounded-pill border"
                 style={{
                   borderColor: "var(--border-subtle)",
-                  backgroundColor: "#ffffff",
+                  backgroundColor: "var(--bg-surface)",
                   color: "var(--text-primary)",
                 }}
                 aria-label="View profile"
