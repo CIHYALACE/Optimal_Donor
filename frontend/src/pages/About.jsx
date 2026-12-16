@@ -103,10 +103,12 @@ const AboutPage = () => {
             <Col lg={6}>
               <div className="od-hero-img-frame">
                 <img
-                  src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=1000"
-                  alt="Team collaborating"
-                  className="img-fluid w-100 object-fit-cover"
-                  style={{ height: "360px" }}
+                  src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&q=80&w=1000"
+                  alt="Team collaborating on community fundraising projects"
+                  width="600"
+                  height="380"
+                  decoding="async"
+                  className="img-fluid w-100 object-fit-cover od-about-photo"
                 />
               </div>
             </Col>
@@ -195,7 +197,11 @@ const AboutPage = () => {
                   >
                     <img
                       src={member.image}
-                      alt={member.name}
+                      alt=""
+                      width="104"
+                      height="104"
+                      loading="lazy"
+                      decoding="async"
                       className="rounded-circle d-block"
                       style={{
                         width: "104px",

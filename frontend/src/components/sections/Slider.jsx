@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import CampaignSliderCard from "../cards/CampaignSliderCard";
 import { CampaignCardSkeletonGrid } from "../ui/SkeletonLoaders";
@@ -6,15 +6,30 @@ import { formatApiError } from "../../utils/formatError";
 import { getCampaignImage } from "../../utils/media";
 import "../../style/Slider.css";
 
+function getCardsPerView() {
+  if (typeof window === "undefined") return 3;
+  if (window.innerWidth < 768) return 1;
+  if (window.innerWidth < 992) return 2;
+  return 3;
+}
+
 export default function Slider() {
   const { campaigns, loading, error } = useSelector((state) => state.campaigns);
   const [startIndex, setStartIndex] = useState(0);
+  const [cardsPerView, setCardsPerView] = useState(getCardsPerView);
+  const touchStartX = useRef(null);
+
+  useEffect(() => {
+    const onResize = () => setCardsPerView(getCardsPerView());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   if (loading && campaigns.length === 0) {
     return (
       <section className="od-showcase-section">
         <div className="container">
-          <CampaignCardSkeletonGrid count={3} />
+          <CampaignCardSkeletonGrid count={cardsPerView} />
         </div>
       </section>
     );
@@ -34,13 +49,28 @@ export default function Slider() {
     return null;
   }
 
-  const visibleCount = Math.min(3, campaigns.length);
+  const visibleCount = Math.min(cardsPerView, campaigns.length);
   const maxStart = Math.max(0, campaigns.length - visibleCount);
   const safeStart = Math.min(startIndex, maxStart);
   const visibleCampaigns = campaigns.slice(safeStart, safeStart + visibleCount);
 
   const handlePrev = () => setStartIndex((prev) => (prev <= 0 ? maxStart : prev - 1));
   const handleNext = () => setStartIndex((prev) => (prev >= maxStart ? 0 : prev + 1));
+
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches?.[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchStartX.current === null || maxStart === 0) return;
+    const endX = e.changedTouches?.[0]?.clientX ?? touchStartX.current;
+    const diff = touchStartX.current - endX;
+    touchStartX.current = null;
+    if (Math.abs(diff) > 45) {
+      if (diff > 0) handleNext();
+      else handlePrev();
+    }
+  };
 
   return (
     <section id="slider-section" className="od-showcase-section">
@@ -76,7 +106,11 @@ export default function Slider() {
           )}
         </div>
 
-        <div className="row g-4">
+        <div
+          className="row g-3 g-md-4"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+        >
           {visibleCampaigns.map((campaign) => (
             <div className="col-12 col-md-6 col-lg-4" key={campaign.id}>
               <CampaignSliderCard

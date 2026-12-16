@@ -15,7 +15,13 @@ export default function FeaturedCampaignCard({
   return (
     <div className="od-card card h-100 overflow-hidden hover-lift">
       <div className="od-card-img-wrap" style={{ height: "200px" }}>
-        <img src={imgSrc} alt={title} className="w-100 h-100 object-fit-cover" />
+        <img
+          src={imgSrc}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="w-100 h-100 object-fit-cover"
+        />
         {category && (
           <span className="od-glass-pill-light text-capitalize position-absolute top-0 start-0 m-3">
             {category}

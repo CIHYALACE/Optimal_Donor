@@ -17,7 +17,7 @@ export default function CampaignSliderCard({
 
   return (
     <Link to={`/campaigns/${id}`} className="od-slider-card">
-      <img src={getMediaUrl(imgSrc)} alt={title} />
+      <img src={getMediaUrl(imgSrc)} alt="" loading="lazy" decoding="async" />
       <div className="od-slider-card-overlay">
         <div className="d-flex justify-content-between align-items-center">
           {category ? (

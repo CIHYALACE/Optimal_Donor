@@ -83,8 +83,11 @@ export default function HeroSection() {
                 <img
                   src="/hero_midical.jpg"
                   alt="Community members supporting medical crowdfunding"
-                  className="img-fluid w-100 object-fit-cover"
-                  style={{ height: "430px" }}
+                  width="640"
+                  height="430"
+                  fetchPriority="high"
+                  decoding="sync"
+                  className="img-fluid w-100 object-fit-cover od-hero-photo"
                 />
               </div>
 
@@ -147,7 +150,11 @@ export default function HeroSection() {
                     >
                       <img
                         src={item.img}
-                        alt={item.label}
+                        alt=""
+                        width="68"
+                        height="68"
+                        loading="lazy"
+                        decoding="async"
                         className="w-100 h-100 object-fit-cover"
                       />
                     </div>

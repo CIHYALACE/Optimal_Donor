@@ -50,7 +50,9 @@ export default function CampaignListCard({
       <div className="od-card-img-wrap" style={{ height: "210px" }}>
         <img
           src={getMediaUrl(image)}
-          alt={title}
+          alt=""
+          loading="lazy"
+          decoding="async"
           className="w-100 h-100 object-fit-cover"
         />
         <div className="position-absolute top-0 start-0 end-0 p-3 d-flex justify-content-between align-items-start gap-2">

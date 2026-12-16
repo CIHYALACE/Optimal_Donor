@@ -9,8 +9,8 @@ export default function Footer() {
         <div className="row g-4 pb-4 border-bottom" style={{ borderColor: "rgba(255,255,255,0.08) !important" }}>
           <div className="col-lg-4 col-md-6">
             <div className="d-flex align-items-center gap-2 mb-3">
-              <span className="od-brand-icon">
-                <img alt="Optimal Donor" src="/donate.png" width="26" height="26" />
+              <span className="od-brand-icon" aria-hidden="true">
+                <img alt="" src="/donate.png" width="26" height="26" />
               </span>
               <span className="fw-bold fs-5 text-white display-font">
                 Optimal<span style={{ color: "var(--brand-400)" }}>Donor</span>
@@ -70,7 +70,7 @@ export default function Footer() {
           </div>
 
           <div className="col-6 col-lg-2 col-md-3">
-            <h6 className="text-white fw-semibold mb-3">Platform</h6>
+            <h2 className="h6 text-white fw-semibold mb-3">Platform</h2>
             <ul className="list-unstyled d-flex flex-column gap-2 mb-0">
               <li>
                 <Link to="/campaigns" className="od-footer-link">
@@ -91,7 +91,7 @@ export default function Footer() {
           </div>
 
           <div className="col-6 col-lg-2 col-md-3">
-            <h6 className="text-white fw-semibold mb-3">Account</h6>
+            <h2 className="h6 text-white fw-semibold mb-3">Account</h2>
             <ul className="list-unstyled d-flex flex-column gap-2 mb-0">
               <li>
                 <Link to="/login" className="od-footer-link">
@@ -112,7 +112,7 @@ export default function Footer() {
           </div>
 
           <div className="col-lg-4 col-md-12">
-            <h6 className="text-white fw-semibold mb-3">Get in Touch</h6>
+            <h2 className="h6 text-white fw-semibold mb-3">Get in Touch</h2>
             <ul className="list-unstyled d-flex flex-column gap-2 small mb-0" style={{ color: "#94a3b8" }}>
               <li>
                 <i className="fas fa-location-dot me-2" style={{ color: "var(--brand-400)" }} aria-hidden="true"></i>

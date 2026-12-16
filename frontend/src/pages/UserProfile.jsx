@@ -194,11 +194,8 @@ export default function UserProfile() {
   return (
     <div className="pb-5">
       {/* Sleek Deep-Forest Cover Banner */}
-      <div
-        className="od-banner-mesh position-relative"
-        style={{ height: "210px" }}
-      >
-        <Container className="h-100 d-flex justify-content-end align-items-start pt-4">
+      <div className="od-banner-mesh position-relative od-profile-cover">
+        <Container className="h-100 d-flex justify-content-end align-items-start pt-3 pt-md-4">
           <div className="d-flex gap-2">
             <Link to="/campaigns/create" className="btn btn-success btn-sm px-3 py-2">
               <i className="fa-solid fa-plus me-1" aria-hidden="true"></i>
@@ -223,22 +220,10 @@ export default function UserProfile() {
 
       <Container>
         {/* Overlapping Profile Identity Card */}
-        <div className="od-card p-4 p-md-4 mb-4" style={{ marginTop: "-72px", position: "relative", zIndex: 2 }}>
-          <div className="d-flex flex-column flex-md-row align-items-center align-items-md-end justify-content-between gap-4">
-            <div className="d-flex flex-column flex-md-row align-items-center gap-4 text-center text-md-start">
-              <div
-                className="position-relative flex-shrink-0"
-                style={{
-                  width: "116px",
-                  height: "116px",
-                  marginTop: "-44px",
-                  borderRadius: "28px",
-                  overflow: "hidden",
-                  border: "4px solid var(--bg-surface)",
-                  boxShadow: "var(--shadow-md)",
-                  background: "var(--bg-surface)",
-                }}
-              >
+        <div className="od-card p-3 p-md-4 mb-4 od-profile-identity">
+          <div className="d-flex flex-column flex-md-row align-items-center align-items-md-end justify-content-between gap-3 gap-md-4">
+            <div className="d-flex flex-column flex-md-row align-items-center gap-3 gap-md-4 text-center text-md-start">
+              <div className="position-relative flex-shrink-0 od-profile-avatar">
                 <img
                   src={previewUrl || avatarSrc}
                   alt={userProfile?.user?.name || "Profile"}

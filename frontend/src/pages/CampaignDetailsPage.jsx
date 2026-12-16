@@ -452,7 +452,7 @@ export default function CampaignDetailsPage() {
       .join("") || "?";
 
   return (
-    <div className="container py-5">
+    <div className="container py-4 py-md-5 od-has-mobile-bar">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <Link to="/campaigns" className="btn btn-outline-secondary btn-sm px-3">
           <i className="fa-solid fa-arrow-left me-2" aria-hidden="true"></i>
@@ -510,9 +510,8 @@ export default function CampaignDetailsPage() {
               >
                 <img
                   src={mainImageSrc}
-                  className="w-100 object-fit-cover"
+                  className="w-100 object-fit-cover od-detail-photo"
                   alt={currentCampaign.title}
-                  style={{ height: "420px" }}
                 />
                 <div className="position-absolute top-0 start-0 end-0 p-3 d-flex justify-content-between">
                   {currentCampaign.category ? (
@@ -1070,7 +1069,7 @@ export default function CampaignDetailsPage() {
           {images.length > 1 && (
             <button
               type="button"
-              className="od-lightbox-btn"
+              className="od-lightbox-btn od-lightbox-prev"
               style={{ left: "1.5rem", top: "50%", transform: "translateY(-50%)" }}
               aria-label="Previous image"
               onClick={(e) => {
@@ -1092,7 +1091,7 @@ export default function CampaignDetailsPage() {
           {images.length > 1 && (
             <button
               type="button"
-              className="od-lightbox-btn"
+              className="od-lightbox-btn od-lightbox-next"
               style={{ right: "1.5rem", top: "50%", transform: "translateY(-50%)" }}
               aria-label="Next image"
               onClick={(e) => {
@@ -1303,6 +1302,33 @@ export default function CampaignDetailsPage() {
             </div>
           </div>
         </>
+      )}
+      {/* Mobile & Tablet Sticky Bottom Donate Bar */}
+      {currentCampaign && !showDonationForm && !lightboxOpen && !reportTarget && (
+        <div className="od-mobile-donate-bar">
+          <div className="min-w-0">
+            <div className="fw-bold small text-truncate" style={{ color: "var(--text-primary)" }}>
+              ${Number(currentCampaign.raised_amount || 0).toLocaleString()}{" "}
+              <span className="fw-normal text-muted">
+                of ${Number(currentCampaign.goal_amount || 0).toLocaleString()}
+              </span>
+            </div>
+            <div className="text-muted" style={{ fontSize: "0.75rem" }}>
+              {isActiveCampaign
+                ? `$${remainingAmount.toLocaleString()} left to goal`
+                : donateButtonLabel}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-success px-4 py-2 flex-shrink-0"
+            onClick={() => handleDonateClick()}
+            disabled={!isActiveCampaign}
+          >
+            <i className="fa-solid fa-hand-holding-heart me-1" aria-hidden="true"></i>
+            {isActiveCampaign ? "Donate" : donateButtonLabel}
+          </button>
+        </div>
       )}
     </div>
   );

@@ -10,11 +10,15 @@ export default function Header() {
   const { isAuthenticated, user } = useSelector((state) => state.auth);
   const { isDark, toggleTheme } = useTheme();
   const [searchQuery, setSearchQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
+
+  const closeMenu = () => setMenuOpen(false);
 
   const handleSearch = (e) => {
     e.preventDefault();
     const trimmed = searchQuery.trim();
+    closeMenu();
     if (trimmed) {
       navigate(`/campaigns?search=${encodeURIComponent(trimmed)}`);
     } else {
@@ -25,16 +29,22 @@ export default function Header() {
   const userInitial = user?.name?.trim()?.charAt(0)?.toUpperCase() || "U";
 
   return (
-    <Navbar expand="lg" className="od-navbar sticky-top">
+    <Navbar
+      expand="lg"
+      expanded={menuOpen}
+      onToggle={setMenuOpen}
+      className="od-navbar sticky-top"
+    >
       <Container>
         <Navbar.Brand
           as={Link}
           to="/"
-          className="d-flex align-items-center gap-2 text-decoration-none me-4"
+          onClick={closeMenu}
+          className="d-flex align-items-center gap-2 text-decoration-none me-2 me-lg-4"
         >
-          <span className="od-brand-icon">
+          <span className="od-brand-icon" aria-hidden="true">
             <img
-              alt="Optimal Donor"
+              alt=""
               src="/donate.png"
               width="28"
               height="28"
@@ -50,15 +60,16 @@ export default function Header() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="od-search-icon-btn"
+            className="od-search-icon-btn border"
+            style={{ width: "36px", height: "36px", borderColor: "var(--border-subtle)" }}
             aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-            title={isDark ? "Light mode" : "Dark mode"}
           >
-            <i className={isDark ? "fa-solid fa-sun" : "fa-solid fa-moon"} aria-hidden="true"></i>
+            <i className={isDark ? "fa-solid fa-sun text-warning" : "fa-solid fa-moon"} aria-hidden="true"></i>
           </button>
           <Link
             to={isAuthenticated ? "/profile" : "/login"}
-            className="btn btn-sm btn-outline-success"
+            onClick={closeMenu}
+            className="btn btn-sm btn-outline-success px-3"
             aria-label={isAuthenticated ? "View profile" : "Sign in"}
           >
             {isAuthenticated ? userInitial : "Sign in"}
@@ -68,24 +79,24 @@ export default function Header() {
 
         <Navbar.Collapse id="main-navbar-nav">
           <Nav className="me-auto align-items-lg-center gap-1 mt-3 mt-lg-0">
-            <Nav.Link as={NavLink} to="/" end className="od-nav-link">
+            <Nav.Link as={NavLink} to="/" end className="od-nav-link" onClick={closeMenu}>
               Home
             </Nav.Link>
-            <Nav.Link as={NavLink} to="/campaigns" className="od-nav-link">
+            <Nav.Link as={NavLink} to="/campaigns" className="od-nav-link" onClick={closeMenu}>
               Explore
             </Nav.Link>
-            <Nav.Link as={NavLink} to="/about" className="od-nav-link">
+            <Nav.Link as={NavLink} to="/about" className="od-nav-link" onClick={closeMenu}>
               About
             </Nav.Link>
             {user?.is_staff && (
-              <Nav.Link as={NavLink} to="/admin-panel" className="od-nav-link">
+              <Nav.Link as={NavLink} to="/admin-panel" className="od-nav-link" onClick={closeMenu}>
                 <i className="fa-solid fa-shield-halved me-1" aria-hidden="true"></i>
                 Moderation
               </Nav.Link>
             )}
           </Nav>
 
-          <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 gap-lg-2 mt-3 mt-lg-0">
+          <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-3 mt-lg-0 pb-2 pb-lg-0">
             <form className="od-search-pill" onSubmit={handleSearch} role="search">
               <button
                 type="submit"
@@ -125,7 +136,11 @@ export default function Header() {
               <i className={isDark ? "fa-solid fa-sun text-warning" : "fa-solid fa-moon"} aria-hidden="true"></i>
             </button>
 
-            <Link to="/campaigns/create" className="btn btn-success btn-sm px-3 py-2">
+            <Link
+              to="/campaigns/create"
+              onClick={closeMenu}
+              className="btn btn-success btn-sm px-3 py-2 text-center"
+            >
               <i className="fa-solid fa-plus me-1" aria-hidden="true"></i>
               Start a Campaign
             </Link>
@@ -133,6 +148,7 @@ export default function Header() {
             {isAuthenticated ? (
               <Link
                 to="/profile"
+                onClick={closeMenu}
                 className="d-none d-lg-inline-flex align-items-center gap-2 text-decoration-none ps-1 pe-3 py-1 rounded-pill border"
                 style={{
                   borderColor: "var(--border-subtle)",
@@ -151,6 +167,7 @@ export default function Header() {
             ) : (
               <Link
                 to="/login"
+                onClick={closeMenu}
                 className="btn btn-outline-success btn-sm px-3 py-2 d-none d-lg-inline-flex align-items-center"
               >
                 Sign In

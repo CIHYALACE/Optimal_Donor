@@ -114,7 +114,7 @@ export default function CampaignsPage() {
 
           {/* Category Pill Strip */}
           {categories.length > 0 && (
-            <div className="d-flex flex-wrap gap-2">
+            <div className="od-scroll-strip">
               <CategoryNavigationCard
                 name="All Causes"
                 icon="fa-solid fa-border-all"
